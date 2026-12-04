@@ -221,3 +221,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# JavaScript dependencies and local editor settings
+node_modules/
+.idea/
+.vscode/

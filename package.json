@@ -1,18 +1,14 @@
 {
   "name": "dash-dockview",
-  "version": "1.0.0",
-  "description": "Dash wrapper for Dockview (https://dockview.dev/)",
-  "main": "index.js",
+  "version": "0.1.0",
+  "description": "Experimental Dash components for Dockview",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "typecheck": "tsc --noEmit",
+    "build": "webpack --mode production",
+    "generate": "dash-generate-components src/components dash_dockview",
+    "format:check": "prettier --check src webpack.config.cjs tsconfig.json"
   },
-  "repository": {
-    "type": "git",
-    "url": "http://localhost:26831/odorikakeru/dash-dockview"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "dependencies": {
     "dockview-react": "8.11.1"
   },
@@ -29,5 +25,10 @@
     "typescript": "5.9.3",
     "webpack": "5.113.0",
     "webpack-cli": "7.3.1"
+  },
+  "private": "true",
+  "peerDependencies": {
+    "react": "19.2.4",
+    "react-dom": "19.2.4"
   }
 }
