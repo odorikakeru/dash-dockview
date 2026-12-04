@@ -1,10 +1,10 @@
 import os
 
-os.environ["REACT_VERSION"] = "19.2.4"
-
 from dash import Dash, Input, Output, dcc, html
+
 import dash_dockview as ddv
 
+os.environ["REACT_VERSION"] = "19.2.4"
 app = Dash(__name__, suppress_callback_exceptions=True)
 
 
@@ -49,22 +49,38 @@ app.layout = html.Div(
 )
 
 
-@app.callback(Output("workspace-container", "children"), Input("toggle-workspace", "n_clicks"), prevent_initial_call=True)
+@app.callback(
+        Output("workspace-container", "children"),
+        Input("toggle-workspace", "n_clicks"),
+        prevent_initial_call=True
+)
 def toggle_workspace(n_clicks):
     return None if n_clicks % 2 else workspace()
 
 
-@app.callback(Output("workspace", "children"), Input("toggle-panel", "n_clicks"), prevent_initial_call=True)
+@app.callback(
+        Output("workspace", "children"),
+        Input("toggle-panel", "n_clicks"),
+        prevent_initial_call=True
+)
 def toggle_panel(n_clicks):
     return panels(bool(n_clicks % 2))
 
 
-@app.callback(Output("output", "children"), Input("update-button", "n_clicks"), prevent_initial_call=True)
+@app.callback(
+        Output("output", "children"),
+        Input("update-button", "n_clicks"),
+        prevent_initial_call=True
+)
 def update_output(n_clicks):
     return f"Updated {n_clicks} times"
 
 
-@app.callback(Output("graph", "figure"), Input("graph-button", "n_clicks"), prevent_initial_call=True)
+@app.callback(
+        Output("graph", "figure"),
+        Input("graph-button", "n_clicks"),
+        prevent_initial_call=True
+)
 def update_graph(n_clicks):
     return {"data": [{"y": [n_clicks, n_clicks + 1, n_clicks]}]}
 

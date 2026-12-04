@@ -9,7 +9,7 @@ description = "Experimental Dash components for Dockview"
 readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"
-dependencies = ["dash>=4.5,<4.6"]
+dependencies = ["dash>=4.5"]
 
 [project.optional-dependencies]
 dev = ["PyYAML>=6,<7", "pytest>=8,<10", "build>=1,<2", "playwright==1.65.3"]
