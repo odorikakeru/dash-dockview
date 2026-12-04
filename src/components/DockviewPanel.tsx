@@ -14,7 +14,13 @@ interface Props {
 /** A logical panel in a Dockview workspace. */
 export default function DockviewPanel({ id, title, children }: Props) {
   const workspace = useContext(WorkspaceContext);
-  const [element] = useState(() => document.createElement("div"));
+  const [element] = useState(() => {
+    const host = document.createElement("div");
+    host.style.width = "100%";
+    host.style.height = "100%";
+    host.style.overflow = "auto";
+    return host;
+  });
 
   useLayoutEffect(() => {
     if (!workspace) throw new Error("DockviewPanel requires a Dockview parent");

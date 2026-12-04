@@ -55,6 +55,12 @@ def test_drag_callbacks_identity_and_unmount(demo_url):
             controls = page.get_by_role("tab", name="Controls")
             graph = page.get_by_role("tab", name="Graph")
             controls.click()
+            assert page.locator("#output").evaluate("""el => {
+                const host = el.parentElement;
+                return getComputedStyle(host).overflow === "auto"
+                    && host.clientHeight > 0
+                    && host.clientHeight === host.parentElement.clientHeight;
+            }""")
             page.get_by_placeholder("Type here").fill("preserved")
             page.get_by_role("button", name="Update", exact=True).click()
             playwright.expect(page.locator("#output")).to_have_text("Updated 1 times")
