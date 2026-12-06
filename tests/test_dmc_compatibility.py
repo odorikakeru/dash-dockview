@@ -10,6 +10,7 @@ from urllib.request import urlopen
 import pytest
 
 playwright = pytest.importorskip("playwright.sync_api")
+pytest.importorskip("dash_mantine_components")
 
 ROOT = Path(__file__).resolve().parents[1]
 

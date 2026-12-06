@@ -1,7 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { createDockview } from "dockview-react";
 import "dockview-react/dist/styles/dockview.css";
-import { Workspace, WorkspaceContext } from "../_workspace";
+import { PanelAction, Workspace, WorkspaceContext } from "../_workspace";
 
 interface Props {
   /** Dash component ID. */
@@ -18,8 +18,26 @@ interface Props {
    * arrangement. `children` remain authoritative for which panels exist.
    */
   layout?: Record<string, unknown> | null;
+  /** Open, close, or activate a declared panel. */
+  panel_action?: PanelAction | null;
+  /** Active runtime panel ID. */
+  activePanel?: string | null;
+  /** Most recent runtime panel close. */
+  panelClosed?: {
+    panelId: string;
+    sequence: number;
+  } | null;
+  /** CSS variables applied to the Dockview workspace. */
+  theme?: Record<string, string | number>;
   /** Dash callback used to publish prop updates. */
-  setProps?: (props: { layout: Record<string, unknown> }) => void;
+  setProps?: (props: {
+    layout?: Record<string, unknown>;
+    activePanel?: string | null;
+    panelClosed?: {
+      panelId: string;
+      sequence: number;
+    };
+  }) => void;
   /** Enable Dash persistence of the layout. */
   persistence?: boolean | string | number;
   /** Props to persist. */
@@ -35,6 +53,8 @@ export default function Dockview({
   style,
   className,
   layout,
+  panel_action,
+  theme,
   setProps,
 }: Props) {
   const host = useRef<HTMLDivElement>(null);
@@ -53,11 +73,9 @@ export default function Dockview({
         init: () => {},
       }),
     });
-    workspace.attach(api, host.current, (serialized) =>
-      setPropsRef.current?.({
-        layout: serialized as unknown as Record<string, unknown>,
-      }),
-    );
+    workspace.attach(api, host.current, (update) => {
+      setPropsRef.current?.(update);
+    });
     return () => {
       workspace.detach();
       api.dispose();
@@ -68,13 +86,26 @@ export default function Dockview({
     workspace.setLayout(layout);
   }, [workspace, layout]);
 
+  useLayoutEffect(() => {
+    workspace.applyPanelAction(panel_action);
+  }, [workspace, panel_action]);
+
   return (
     <WorkspaceContext.Provider value={workspace}>
       <div
         id={id}
         ref={host}
         className={`dockview-theme-abyss ${className ?? ""}`}
-        style={{ width: "100%", height: 500, ...style }}
+        style={{
+          width: "100%",
+          height: 500,
+          ...Object.fromEntries(
+            Object.entries(theme ?? {}).filter(([name]) =>
+              name.startsWith("--"),
+            ),
+          ),
+          ...style,
+        }}
       />
       {children}
     </WorkspaceContext.Provider>

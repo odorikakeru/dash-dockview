@@ -8,10 +8,17 @@ pk.Dockview.propTypes = {id:pt.oneOfType([pt.string]),
  style:pt.any,
  className:pt.oneOfType([pt.string]),
  layout:pt.any,
+ panel_action:pt.any,
+ activePanel:pt.oneOfType([pt.string]),
+ panelClosed:pt.oneOfType([pt.shape({panelId:pt.string,sequence:pt.number})]),
+ theme:pt.any,
  setProps:pt.oneOfType([pt.any]),
  persistence:pt.oneOfType([pt.string,pt.number,pt.bool]),
  persisted_props:pt.any,
  persistence_type:pt.oneOf(['local','session','memory'])};
 pk.DockviewPanel.propTypes = {id:pt.string,
  title:pt.string,
- children:pt.node};
+ children:pt.node,
+ contentId:pt.oneOfType([pt.string]),
+ contentClassName:pt.oneOfType([pt.string]),
+ contentStyle:pt.any};

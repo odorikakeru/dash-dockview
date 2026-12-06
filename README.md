@@ -114,13 +114,29 @@ target. Updating children does not recreate the workspace. Registration and
 cleanup add/remove individual panel IDs, title changes update the existing
 panel, and unmounting disposes the Dockview API and its resources.
 
-The default Dockview close button
-only closes the runtime panel; it does not remove its declaration from Dash,
-and reopening it is not implemented. Remove panels through `children`
-instead. Structural reordering of the Dash children list, changing a panel
-ID, replacing the root, and explicit removal can remount children; only
-Dockview positioning and normal child prop updates are intended to preserve
-them. Keep each declared panel ID stable.
+The default Dockview close button only closes the runtime panel; it does not
+remove its declaration from Dash. The workspace publishes that event through
+`panelClosed`, and a closed declaration can be reopened with `panel_action`.
+Remove panels through `children` when they should no longer exist. Structural
+reordering of the Dash children list, changing a panel ID, replacing the root,
+and explicit removal can remount children; only Dockview positioning and
+normal child prop updates are intended to preserve them. Keep each declared
+panel ID stable.
+
+`panel_action` accepts a fresh dictionary:
+
+```python
+{
+    "action": "close",       # "open", "close", or "activate"
+    "panelId": "controls",
+    "requestId": "close-1",  # change for each programmatic request
+}
+```
+
+`panelClosed` is `{panelId, sequence}` and `activePanel` is the current
+runtime panel ID (or `None`). Removing a Dockview runtime tab and removing its
+Dash declaration are deliberately separate operations, so a callback may
+first close an overlay and then update `children`.
 
 ## Layout state
 
@@ -170,6 +186,37 @@ expected result and failure condition. `tests/test_layout.py` automates them.
 
 No custom localStorage persistence, floating/pop-out API,
 custom headers, event API, or other Dockview views are provided.
+
+## Stable content hosts
+
+Every `DockviewPanel` creates a persistent content host with
+`data-dash-dockview-panel` and `data-dash-dockview-panel-id` attributes.
+`contentId`, `contentClassName`, and `contentStyle` can make that host directly
+addressable for CSS, measurement, or portal targets. `contentId` must be
+unique in the page.
+
+For example, a portal-based component can use `portalProps.target` set to
+`"#controls-portal-host"` when the corresponding panel declares
+`contentId="controls-portal-host"`. This is opt-in: fixed-position viewport
+overlays often should continue to portal to `body`.
+
+## Stacking and containment
+
+Dockview panel hosts use scrolling overflow, but body-portaled overlays are no
+longer descendants of that host. Consequently:
+
+- A body portal is not clipped by the panel and generally uses viewport
+  coordinates. It can outlive a runtime panel close until its owning Dash
+  component is unmounted or its `opened` prop is set to false.
+- A panel-host portal is clipped by that panel and participates in its
+  scrolling and stacking context. Use this only for overlays that should be
+  panel-contained.
+- Z-index must be coordinated at the application level. A Dockview tab or
+  floating group should not depend on a particular UI framework's overlay
+  z-index.
+- Focus traps, outside-click handling, Escape handling, and scroll locking
+  belong to the overlay component, not Dockview. Closing a panel should close
+  panel-owned overlays before removing the Dash declaration.
 
 ## Dash Mantine Components compatibility
 
@@ -224,20 +271,38 @@ before removing the panel declaration.
    `withinPortal=False` only when panel containment is intentional, and DMC
    popups should use DMC's `portalProps.target` when a stable named target is
    required.
-4. **Do not add DMC-specific code to Dockview yet.** The observed normal DMC
+4. **Keep DMC and Dockview independent.** The observed normal DMC
    components already work through the existing React portal. A DMC-side change
    is warranted only if repeated testing finds a library-wide portal or close
-   lifecycle defect rather than a Dockview close-policy problem.
+   lifecycle defect rather than a Dockview close-policy problem. Dockview must
+   not import or depend on DMC, and DMC must not be required for any Dockview
+   feature.
 
 ## Optional theme integration
 
-Dockview currently uses the `dockview-theme-abyss` CSS class and DMC uses
-Mantine CSS variables/classes. A theme bridge is feasible through explicit CSS
-variables, but it is not yet recommended as automatic behavior. Default
-Dockview styles are established and distinct from Mantine, while automatic
-mapping may make dark/light, radius, or density changes surprising.
+Dockview currently uses the `dockview-theme-abyss` CSS class. Its `theme` prop
+now accepts a dictionary of CSS variables. It is generic and deliberately does
+not inspect a DMC provider or import Mantine:
 
-The preferred future API would be opt-in: accept Dockview theme variables or a
-theme preset through component props, with presets that map to Mantine tokens
-such as primary/accent, surface, border, and text colors. Automatic inheritance
-could then remain an optional helper rather than an implicit visual dependency.
+```python
+ddv.Dockview(
+    ...,
+    theme={
+        "--dv-group-view-background-color": "var(--mantine-color-body)",
+        "--dv-activegroup-visiblepanel-tab-background-color":
+            "var(--mantine-primary-color-filled)",
+        "--dv-activegroup-visiblepanel-tab-color":
+            "var(--mantine-primary-color-contrast)",
+    },
+)
+```
+
+When this Dockview is rendered under `dmc.MantineProvider`, Mantine CSS
+variables are available naturally, so this opt-in bridge follows light/dark
+and primary-color changes without coupling the libraries.
+
+An automatic `inheritMantineTheme` argument is not recommended: it would
+encode DMC-specific names in Dockview, make visual output change implicitly
+with the parent framework, and provide less control than an explicit semantic
+mapping. A generic theme preset name could be added later if several common
+framework mappings prove stable.

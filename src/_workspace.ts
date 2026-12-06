@@ -7,7 +7,22 @@ export interface PanelEntry {
   element: HTMLElement;
 }
 
-export type PublishLayout = (layout: SerializedDockview) => void;
+export interface WorkspaceUpdate {
+  layout?: Record<string, unknown>;
+  activePanel?: string | null;
+  panelClosed?: {
+    panelId: string;
+    sequence: number;
+  };
+}
+
+export interface PanelAction {
+  action: "open" | "close" | "activate";
+  panelId: string;
+  requestId?: string | number;
+}
+
+export type PublishUpdate = (update: WorkspaceUpdate) => void;
 
 function isSerializedDockview(value: unknown): value is SerializedDockview {
   const candidate = value as {
@@ -26,14 +41,15 @@ function isSerializedDockview(value: unknown): value is SerializedDockview {
 export class Workspace {
   private panels = new Map<string, PanelEntry>();
   private api: DockviewApi | undefined;
-  private publish: PublishLayout | undefined;
+  private publish: PublishUpdate | undefined;
   private cleanup: Array<() => void> = [];
   /** JSON of the last layout known to both Dockview and Dash. */
   private synced: string | undefined;
   private dirty = false;
   private pointerDown = false;
+  private closedSequence = 0;
 
-  attach(api: DockviewApi, host: HTMLElement, publish: PublishLayout): void {
+  attach(api: DockviewApi, host: HTMLElement, publish: PublishUpdate): void {
     this.api = api;
     this.publish = publish;
     this.synced = undefined;
@@ -55,11 +71,32 @@ export class Workspace {
       this.dirty = true;
       this.flush();
     });
+    const activePanelChange = api.onDidActivePanelChange(({ panel }) => {
+      this.publish?.({ activePanel: panel?.id ?? null });
+    });
+    const panelRemove = api.onDidRemovePanel((panel) => {
+      queueMicrotask(() => {
+        if (
+          this.api === api &&
+          this.panels.has(panel.id) &&
+          !api.getPanel(panel.id)
+        ) {
+          this.publish?.({
+            panelClosed: {
+              panelId: panel.id,
+              sequence: ++this.closedSequence,
+            },
+          });
+        }
+      });
+    });
     this.cleanup = [
       () => host.removeEventListener("pointerdown", press, true),
       () => win.removeEventListener("pointerup", release, true),
       () => win.removeEventListener("pointercancel", release, true),
       () => layoutChange.dispose(),
+      () => activePanelChange.dispose(),
+      () => panelRemove.dispose(),
     ];
 
     for (const panel of this.panels.values()) this.add(panel);
@@ -113,7 +150,30 @@ export class Workspace {
     const serialized = JSON.stringify(layout);
     if (serialized === this.synced) return;
     this.synced = serialized;
-    this.publish?.(layout);
+    this.publish?.({
+      layout: layout as unknown as Record<string, unknown>,
+    });
+  }
+
+  applyPanelAction(action: PanelAction | null | undefined): void {
+    if (!action || !this.api) return;
+    const panel = this.panels.get(action.panelId);
+    if (!panel) {
+      console.warn(
+        `dash-dockview: panel "${action.panelId}" is not declared`,
+        action,
+      );
+      return;
+    }
+
+    const existing = this.api.getPanel(action.panelId);
+    if (action.action === "open") {
+      if (!existing) this.add(panel);
+    } else if (action.action === "close") {
+      if (existing) existing.api.close();
+    } else {
+      existing?.api.setActive();
+    }
   }
 
   register(panel: PanelEntry): () => void {

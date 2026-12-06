@@ -32,6 +32,15 @@ Keyword arguments:
 - id (string; required):
     Unique Dockview panel ID, independent of IDs inside the panel.
 
+- contentClassName (string; optional):
+    Optional CSS class for the stable panel content host.
+
+- contentId (string; optional):
+    Optional DOM ID for the stable panel content host.
+
+- contentStyle (boolean | number | string | dict | list; optional):
+    Optional CSS styles for the stable panel content host.
+
 - title (string; required):
     Text displayed on the panel tab."""
     _children_props: typing.List[str] = []
@@ -45,11 +54,14 @@ Keyword arguments:
         children: typing.Optional[ComponentType] = None,
         id: typing.Optional[typing.Union[str, dict]] = None,
         title: typing.Optional[str] = None,
+        contentId: typing.Optional[typing.Union[str]] = None,
+        contentClassName: typing.Optional[typing.Union[str]] = None,
+        contentStyle: typing.Optional[typing.Any] = None,
         **kwargs
     ):
-        self._prop_names = ['children', 'id', 'title']
+        self._prop_names = ['children', 'id', 'contentClassName', 'contentId', 'contentStyle', 'title']
         self._valid_wildcard_attributes =            []
-        self.available_properties = ['children', 'id', 'title']
+        self.available_properties = ['children', 'id', 'contentClassName', 'contentId', 'contentStyle', 'title']
         self.available_wildcard_properties =            []
         _explicit_args = kwargs.pop('_explicit_args')
         _locals = locals()

@@ -32,6 +32,9 @@ Keyword arguments:
 - id (string; optional):
     Dash component ID.
 
+- activePanel (string; optional):
+    Active runtime panel ID.
+
 - className (string; optional):
     Additional CSS class.
 
@@ -40,6 +43,18 @@ Keyword arguments:
     Updated when the user changes the arrangement; setting it restores
     that arrangement. `children` remain authoritative for which panels
     exist.
+
+- panelClosed (dict; optional):
+    Most recent runtime panel close.
+
+    `panelClosed` is a dict with keys:
+
+    - panelId (string; required)
+
+    - sequence (number; required)
+
+- panel_action (boolean | number | string | dict | list; optional):
+    Open, close, or activate a declared panel.
 
 - persisted_props (boolean | number | string | dict | list; optional):
     Props to persist.
@@ -51,11 +66,21 @@ Keyword arguments:
     Where persisted props are stored.
 
 - setProps (optional):
-    Dash callback used to publish prop updates."""
+    Dash callback used to publish prop updates.
+
+- theme (boolean | number | string | dict | list; optional):
+    CSS variables applied to the Dockview workspace."""
     _children_props: typing.List[str] = []
     _base_nodes = ['children']
     _namespace = 'dash_dockview'
     _type = 'Dockview'
+    PanelClosed = TypedDict(
+        "PanelClosed",
+            {
+            "panelId": str,
+            "sequence": NumberType
+        }
+    )
 
 
     def __init__(
@@ -65,14 +90,18 @@ Keyword arguments:
         style: typing.Optional[typing.Any] = None,
         className: typing.Optional[typing.Union[str]] = None,
         layout: typing.Optional[typing.Any] = None,
+        panel_action: typing.Optional[typing.Any] = None,
+        activePanel: typing.Optional[typing.Union[str]] = None,
+        panelClosed: typing.Optional[typing.Union["PanelClosed"]] = None,
+        theme: typing.Optional[typing.Any] = None,
         persistence: typing.Optional[typing.Union[str, NumberType, bool]] = None,
         persisted_props: typing.Optional[typing.Any] = None,
         persistence_type: typing.Optional[Literal[None, "local", "session", "memory"]] = None,
         **kwargs
     ):
-        self._prop_names = ['children', 'id', 'className', 'layout', 'persisted_props', 'persistence', 'persistence_type', 'setProps', 'style']
+        self._prop_names = ['children', 'id', 'activePanel', 'className', 'layout', 'panelClosed', 'panel_action', 'persisted_props', 'persistence', 'persistence_type', 'setProps', 'style', 'theme']
         self._valid_wildcard_attributes =            []
-        self.available_properties = ['children', 'id', 'className', 'layout', 'persisted_props', 'persistence', 'persistence_type', 'setProps', 'style']
+        self.available_properties = ['children', 'id', 'activePanel', 'className', 'layout', 'panelClosed', 'panel_action', 'persisted_props', 'persistence', 'persistence_type', 'setProps', 'style', 'theme']
         self.available_wildcard_properties =            []
         _explicit_args = kwargs.pop('_explicit_args')
         _locals = locals()
