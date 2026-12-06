@@ -114,8 +114,7 @@ target. Updating children does not recreate the workspace. Registration and
 cleanup add/remove individual panel IDs, title changes update the existing
 panel, and unmounting disposes the Dockview API and its resources.
 
-The workspace is currently uncontrolled: user layout changes stay in
-Dockview and do not call Dash `setProps`. The default Dockview close button
+The default Dockview close button
 only closes the runtime panel; it does not remove its declaration from Dash,
 and reopening it is not implemented. Remove panels through `children`
 instead. Structural reordering of the Dash children list, changing a panel
@@ -123,9 +122,51 @@ ID, replacing the root, and explicit removal can remount children; only
 Dockview positioning and normal child prop updates are intended to preserve
 them. Keep each declared panel ID stable.
 
-There is deliberately no `layout` prop yet. Dockview supplies `toJSON()` and
-`fromJSON()`; a future controlled/persisted Dash prop should use that format,
-reconcile its panel IDs with declared children, avoid feedback loops and
-high-frequency callback traffic, and investigate `reuseExistingPanels` when
-restoring layouts. No custom localStorage persistence, floating/pop-out API,
+## Layout state
+
+`Dockview.layout` is Dockview's native `toJSON()` output and works as normal
+Dash `Input`, `State` and `Output`. It starts as `None` (no external layout).
+No schema wrapper is added: Dockview's JSON has no version field, so a
+`{"schemaVersion": 1, "layout": ...}` envelope would only start to pay off
+once this library needs to migrate saved layouts; it can be added then
+without touching the Dockview API calls.
+
+* **Dockview to Dash.** The component subscribes to `onDidLayoutChange` (all
+  reasons: structure, geometry, active tab) and calls `setProps({layout})`
+  with `toJSON()`. Dockview coalesces its own notifications per microtask, but
+  a sash drag emits geometry changes on every pointer move, so publishing is
+  held while a pointer button is down inside the workspace and flushed on
+  `pointerup`/`pointercancel`: one update with the final sizes. A tab drag
+  may publish twice (tab activated, then moved).
+* **Dash to Dockview.** A changed `layout` prop is applied with
+  `fromJSON(layout, {reuseExistingPanels: true})` on the existing Dockview
+  instance. Panels are reused, so each panel's content host element and its
+  React children are not remounted: callbacks, `dcc.Graph`, DOM identity and
+  uncontrolled input text survive (covered by `tests/test_layout.py`).
+  Dockview does rebuild its group and tab elements (and loses tab focus).
+* **No feedback loop.** The component remembers the JSON of the last layout
+  both sides agree on (published or applied). A prop equal to it is ignored,
+  and after an apply the next layout notification is only published if
+  `toJSON()` differs from it. Nothing uses timers.
+* **`children` own panel existence; `layout` owns arrangement.** Before
+  applying, entries for undeclared panels are dropped (titles come from the
+  declared panels), declared panels absent from the layout are added at
+  Dockview's default position, and groups left empty are removed. An invalid
+  layout or a failed `fromJSON` is logged and declared panels are re-added.
+  The corrected arrangement is then published back to Dash.
+* **Persistence.** Dash's built-in persistence works:
+  `persistence=True, persistence_type="local", persisted_props=["layout"]`
+  (see `manual_tests/layout_persistence.py`); the component declares no
+  defaults for these props, so pass them explicitly.
+
+Limitations: setting `layout=None` from a callback does nothing; closing a
+tab with its X and floating/pop-out groups are not supported (a layout that
+contains them is passed to Dockview unchanged); if Dash echoes back an older
+published layout after a newer one was published (very rapid consecutive
+changes), the older one would be re-applied.
+
+Manual scripts live in `manual_tests/layout_*.py`; each states the operation,
+expected result and failure condition. `tests/test_layout.py` automates them.
+
+No custom localStorage persistence, floating/pop-out API,
 custom headers, event API, or other Dockview views are provided.

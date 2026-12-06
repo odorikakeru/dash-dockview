@@ -6,7 +6,12 @@ var pk = window['dash_dockview'];
 pk.Dockview.propTypes = {id:pt.oneOfType([pt.string]),
  children:pt.node,
  style:pt.any,
- className:pt.oneOfType([pt.string])};
+ className:pt.oneOfType([pt.string]),
+ layout:pt.any,
+ setProps:pt.oneOfType([pt.any]),
+ persistence:pt.oneOfType([pt.string,pt.number,pt.bool]),
+ persisted_props:pt.any,
+ persistence_type:pt.oneOf(['local','session','memory'])};
 pk.DockviewPanel.propTypes = {id:pt.string,
  title:pt.string,
  children:pt.node};

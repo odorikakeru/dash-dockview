@@ -33,7 +33,25 @@ Keyword arguments:
     Dash component ID.
 
 - className (string; optional):
-    Additional CSS class."""
+    Additional CSS class.
+
+- layout (boolean | number | string | dict | list; optional):
+    Serialized Dockview layout (Dockview's native `toJSON()` output).
+    Updated when the user changes the arrangement; setting it restores
+    that arrangement. `children` remain authoritative for which panels
+    exist.
+
+- persisted_props (boolean | number | string | dict | list; optional):
+    Props to persist.
+
+- persistence (string | number | boolean; optional):
+    Enable Dash persistence of the layout.
+
+- persistence_type (a value equal to: None, 'local', 'session', 'memory'; optional):
+    Where persisted props are stored.
+
+- setProps (optional):
+    Dash callback used to publish prop updates."""
     _children_props: typing.List[str] = []
     _base_nodes = ['children']
     _namespace = 'dash_dockview'
@@ -46,11 +64,15 @@ Keyword arguments:
         id: typing.Optional[typing.Union[str, dict]] = None,
         style: typing.Optional[typing.Any] = None,
         className: typing.Optional[typing.Union[str]] = None,
+        layout: typing.Optional[typing.Any] = None,
+        persistence: typing.Optional[typing.Union[str, NumberType, bool]] = None,
+        persisted_props: typing.Optional[typing.Any] = None,
+        persistence_type: typing.Optional[Literal[None, "local", "session", "memory"]] = None,
         **kwargs
     ):
-        self._prop_names = ['children', 'id', 'className', 'style']
+        self._prop_names = ['children', 'id', 'className', 'layout', 'persisted_props', 'persistence', 'persistence_type', 'setProps', 'style']
         self._valid_wildcard_attributes =            []
-        self.available_properties = ['children', 'id', 'className', 'style']
+        self.available_properties = ['children', 'id', 'className', 'layout', 'persisted_props', 'persistence', 'persistence_type', 'setProps', 'style']
         self.available_wildcard_properties =            []
         _explicit_args = kwargs.pop('_explicit_args')
         _locals = locals()
