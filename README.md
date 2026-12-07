@@ -280,29 +280,39 @@ before removing the panel declaration.
 
 ## Optional theme integration
 
-Dockview currently uses the `dockview-theme-abyss` CSS class. Its `theme` prop
-now accepts a dictionary of CSS variables. It is generic and deliberately does
-not inspect a DMC provider or import Mantine:
+Dockview's default appearance remains `dockview-theme-abyss`. An explicit
+Mantine-compatible preset is available without importing DMC or inspecting a
+React context:
 
 ```python
 ddv.Dockview(
     ...,
-    theme={
-        "--dv-group-view-background-color": "var(--mantine-color-body)",
-        "--dv-activegroup-visiblepanel-tab-background-color":
-            "var(--mantine-primary-color-filled)",
-        "--dv-activegroup-visiblepanel-tab-color":
-            "var(--mantine-primary-color-contrast)",
+    theme_preset="mantine",
+    tab_variant="default",
+)
+```
+
+The preset reads Mantine CSS variables when `MantineProvider` is present and
+falls back to a neutral light palette otherwise. It follows Mantine
+light/dark and primary-color changes automatically. `tab_variant` is
+independent of the palette and accepts `default` (underline), `outline`, or
+`pills`.
+
+For custom styling, `theme` also accepts a dictionary of Dockview CSS
+variables. `theme_overrides` can override either the Mantine preset or a
+dictionary theme:
+
+```python
+ddv.Dockview(
+    ...,
+    theme_preset="mantine",
+    tab_variant="outline",
+    theme_overrides={
+        "--dv-tabs-and-actions-container-height": "48px",
     },
 )
 ```
 
-When this Dockview is rendered under `dmc.MantineProvider`, Mantine CSS
-variables are available naturally, so this opt-in bridge follows light/dark
-and primary-color changes without coupling the libraries.
-
-An automatic `inheritMantineTheme` argument is not recommended: it would
-encode DMC-specific names in Dockview, make visual output change implicitly
-with the parent framework, and provide less control than an explicit semantic
-mapping. A generic theme preset name could be added later if several common
-framework mappings prove stable.
+There is no automatic `inheritMantineTheme` behavior. The preset is opt-in,
+uses CSS inheritance rather than a DMC import, and keeps DMC as an optional
+peer in the application rather than a package requirement.

@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { createDockview } from "dockview-react";
 import "dockview-react/dist/styles/dockview.css";
+import "../themes.css";
 import { PanelAction, Workspace, WorkspaceContext } from "../_workspace";
 
 interface Props {
@@ -27,8 +28,14 @@ interface Props {
     panelId: string;
     sequence: number;
   } | null;
-  /** CSS variables applied to the Dockview workspace. */
+  /** CSS variables applied to the workspace. */
   theme?: Record<string, string | number>;
+  /** Optional built-in theme adapter. */
+  theme_preset?: "mantine";
+  /** CSS variables that override the selected built-in or custom theme. */
+  theme_overrides?: Record<string, string | number>;
+  /** Visual treatment for panel tabs. */
+  tab_variant?: "default" | "outline" | "pills";
   /** Dash callback used to publish prop updates. */
   setProps?: (props: {
     layout?: Record<string, unknown>;
@@ -55,11 +62,15 @@ export default function Dockview({
   layout,
   panel_action,
   theme,
+  theme_preset,
+  theme_overrides,
+  tab_variant,
   setProps,
 }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [workspace] = useState(() => new Workspace());
   const setPropsRef = useRef(setProps);
+  const themedVariables = useRef<string[]>([]);
 
   useLayoutEffect(() => {
     setPropsRef.current = setProps;
@@ -90,22 +101,68 @@ export default function Dockview({
     workspace.applyPanelAction(panel_action);
   }, [workspace, panel_action]);
 
+  useLayoutEffect(() => {
+    const root = host.current;
+    const shell = root
+      ? (Array.from(root.children).find((child) =>
+          child.classList.contains("dv-shell"),
+        ) as HTMLElement | undefined)
+      : undefined;
+    if (!shell) return;
+    shell.classList.toggle(
+      "dockview-theme-mantine",
+      theme_preset === "mantine",
+    );
+    for (const variant of ["default", "outline", "pills"]) {
+      shell.classList.toggle(
+        `dockview-tabs-${variant}`,
+        tab_variant === variant ||
+          (theme_preset === "mantine" && !tab_variant && variant === "default"),
+      );
+    }
+  }, [theme_preset, tab_variant]);
+
+  useLayoutEffect(() => {
+    const root = host.current;
+    if (!root) return;
+    const shell = Array.from(root.children).find((child) =>
+      child.classList.contains("dv-shell"),
+    );
+    const targets = shell ? [root, shell as HTMLElement] : [root];
+    for (const target of targets) {
+      for (const name of themedVariables.current) {
+        target.style.removeProperty(name);
+      }
+      const variables = { ...theme, ...theme_overrides };
+      for (const [name, value] of Object.entries(variables)) {
+        if (name.startsWith("--")) {
+          target.style.setProperty(name, String(value));
+        }
+      }
+    }
+    const variables = { ...theme, ...theme_overrides };
+    themedVariables.current = Object.keys(variables).filter((name) =>
+      name.startsWith("--"),
+    );
+  }, [theme, theme_overrides]);
+
+  const classes = [
+    "dockview-theme-abyss",
+    theme_preset === "mantine" ? "dockview-theme-mantine" : "",
+    tab_variant ? `dockview-tabs-${tab_variant}` : "",
+    theme_preset === "mantine" && !tab_variant ? "dockview-tabs-default" : "",
+    className ?? "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return (
     <WorkspaceContext.Provider value={workspace}>
       <div
         id={id}
         ref={host}
-        className={`dockview-theme-abyss ${className ?? ""}`}
-        style={{
-          width: "100%",
-          height: 500,
-          ...Object.fromEntries(
-            Object.entries(theme ?? {}).filter(([name]) =>
-              name.startsWith("--"),
-            ),
-          ),
-          ...style,
-        }}
+        className={classes}
+        style={{ width: "100%", height: 500, ...style }}
       />
       {children}
     </WorkspaceContext.Provider>

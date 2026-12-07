@@ -1,13 +1,11 @@
 import os
 
-os.environ["REACT_VERSION"] = "19.2.4"
-
-from dash import Dash, Input, Output, State, callback, html
-import dash_mantine_components as dmc
+import dash_mantine_components as dmc  # type: ignore
+from dash import Dash, Input, Output, State, _dash_renderer, callback, html
 
 import dash_dockview as ddv
 
-
+_dash_renderer._set_react_version('19.2.4')
 app = Dash(__name__)
 
 
@@ -27,20 +25,48 @@ def nested_workspace():
         ],
         id="nested-dockview",
         style={"height": "180px", "marginTop": "8px"},
+        theme_preset="mantine",
+        tab_variant="default",
     )
 
 
 app.layout = dmc.MantineProvider(
     [
-        html.Div(
+        dmc.Group(
             [
-                html.H2("DMC and Dockview compatibility"),
-                html.Pre(
-                    "Dash 4.5.2 | DMC 3.0.0 | React 19.2.4",
-                    id="version-info",
+                dmc.Stack(
+                    [
+                        html.H2("DMC and Dockview compatibility"),
+                        html.Pre(
+                            "Dash 4.5.2 | DMC 3.0.0 | React 19.2.4",
+                            id="version-info",
+                        ),
+                    ],
+                    gap=0,
+                ),
+                dmc.Switch(
+                    id="dark-mode",
+                    label="Dark mode",
+                    checked=False,
+                ),
+                dmc.Select(
+                    id="primary-color",
+                    label="Primary color",
+                    data=["blue", "grape", "teal", "orange"],
+                    value="blue",
+                    w=150,
+                ),
+                dmc.Select(
+                    id="tab-variant",
+                    label="Tab style",
+                    data=["default", "outline", "pills"],
+                    value="default",
+                    w=150,
                 ),
             ],
-            style={"padding": "8px"},
+            align="end",
+            justify="space-between",
+            p="sm",
         ),
         ddv.Dockview(
             [
@@ -139,7 +165,7 @@ app.layout = dmc.MantineProvider(
                                     ),
                                 ],
                                 id="dmc-floating",
-                                initialPosition={"top": 140, "right": 40},
+                                initialPosition={"top": 500, "right": 40},
                                 dimensions={
                                     "initialWidth": 260,
                                     "initialHeight": 150,
@@ -160,6 +186,8 @@ app.layout = dmc.MantineProvider(
             ],
             id="dmc-dockview",
             style={"height": "620px"},
+            theme_preset="mantine",
+            tab_variant="default",
         ),
         dmc.Drawer(
             dmc.Text("Drawer content", id="drawer-content"),
@@ -175,7 +203,9 @@ app.layout = dmc.MantineProvider(
             opened=False,
         ),
     ],
+    id="mantine-provider",
     theme={"primaryColor": "blue"},
+    forceColorScheme="light",
 )
 
 
@@ -188,6 +218,30 @@ app.layout = dmc.MantineProvider(
 )
 def update_control_state(text, select, checked, slider):
     return f"{text or ''} | {select or ''} | {checked} | {slider}"
+
+
+@callback(
+    Output("mantine-provider", "forceColorScheme"),
+    Input("dark-mode", "checked"),
+)
+def update_color_scheme(dark_mode):
+    return "dark" if dark_mode else "light"
+
+
+@callback(
+    Output("mantine-provider", "theme"),
+    Input("primary-color", "value"),
+)
+def update_primary_color(primary_color):
+    return {"primaryColor": primary_color or "blue"}
+
+
+@callback(
+    Output("dmc-dockview", "tab_variant"),
+    Input("tab-variant", "value"),
+)
+def update_tab_variant(tab_variant):
+    return tab_variant or "default"
 
 
 @callback(
