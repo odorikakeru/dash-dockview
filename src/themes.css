@@ -1,0 +1,142 @@
+.dv-render-overlay[style*="visibility: hidden"] {
+  visibility: hidden !important;
+}
+
+.dv-render-overlay[style*="visibility: hidden"] * {
+  visibility: hidden !important;
+}
+
+.dockview-theme-mantine {
+  color-scheme: var(--mantine-color-scheme, light);
+  font-family: var(--mantine-font-family, inherit);
+  --dv-group-view-background-color: var(--mantine-color-body, #ffffff);
+  --dv-tabs-and-actions-container-background-color: var(
+    --mantine-color-body,
+    #ffffff
+  );
+  --dv-activegroup-visiblepanel-tab-background-color: var(
+    --mantine-color-body,
+    #ffffff
+  );
+  --dv-activegroup-hiddenpanel-tab-background-color: var(
+    --mantine-color-body,
+    #ffffff
+  );
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(
+    --mantine-color-body,
+    #ffffff
+  );
+  --dv-inactivegroup-hiddenpanel-tab-background-color: var(
+    --mantine-color-body,
+    #ffffff
+  );
+  --dv-activegroup-visiblepanel-tab-color: var(
+    --mantine-primary-color-filled,
+    #228be6
+  );
+  --dv-activegroup-hiddenpanel-tab-color: var(--mantine-color-dimmed, #868e96);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--mantine-color-text, #000000);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(
+    --mantine-color-dimmed,
+    #868e96
+  );
+  --dv-tab-divider-color: var(--mantine-color-default-border, #ced4da);
+  --dv-separator-border: var(--mantine-color-default-border, #ced4da);
+  --dv-icon-hover-background-color: var(--mantine-color-default-hover, #f8f9fa);
+  --dv-drag-over-background-color: var(--mantine-color-default-hover, #f8f9fa);
+  --dv-paneview-active-outline-color: var(
+    --mantine-primary-color-filled,
+    #228be6
+  );
+  --dv-active-sash-color: var(--mantine-primary-color-filled, #228be6);
+  --dv-tabs-container-scrollbar-color: var(--mantine-color-dimmed, #868e96);
+  --dv-tabs-and-actions-container-height: 42px;
+  --dv-tabs-and-actions-container-font-size: var(--mantine-font-size-sm, 14px);
+  --dv-tab-font-size: var(--mantine-font-size-sm, 14px);
+  --dv-tab-border-radius: var(--mantine-radius-default, 4px);
+  --dv-dropdown-border-radius: var(--mantine-radius-default, 4px);
+  --dv-border-radius: var(--mantine-radius-default, 4px);
+  --dv-floating-box-shadow: var(
+    --mantine-shadow-md,
+    0 4px 16px rgba(0, 0, 0, 0.12)
+  );
+  --dv-floating-border: 1px solid var(--mantine-color-default-border, #ced4da);
+}
+
+.dockview-tabs-default .dv-groupview > .dv-tabs-and-actions-container {
+  border-bottom: 1px solid var(--dv-tab-divider-color);
+}
+
+.dockview-tabs-default .dv-tab {
+  border-bottom: 2px solid transparent;
+}
+
+.dockview-tabs-default
+  .dv-groupview.dv-active-group
+  > .dv-tabs-and-actions-container
+  .dv-tab.dv-active-tab {
+  border-bottom-color: var(--mantine-primary-color-filled, #228be6);
+}
+
+.dockview-tabs-default
+  .dv-groupview.dv-inactive-group
+  > .dv-tabs-and-actions-container
+  .dv-tab.dv-active-tab {
+  border-bottom-color: var(--dv-tab-divider-color);
+}
+
+.dockview-tabs-default .dv-tab:hover {
+  background-color: var(--dv-icon-hover-background-color);
+}
+
+.dockview-tabs-outline .dv-tab {
+  margin-bottom: -1px;
+  border: 1px solid transparent;
+  border-radius: var(--dv-tab-border-radius) var(--dv-tab-border-radius) 0 0;
+}
+
+.dockview-tabs-outline .dv-tabs-and-actions-container {
+  border-bottom: 1px solid var(--dv-tab-divider-color);
+}
+
+.dockview-tabs-outline
+  .dv-groupview
+  > .dv-tabs-and-actions-container
+  .dv-tab.dv-active-tab {
+  border-color: var(--dv-tab-divider-color);
+  border-bottom-color: var(--dv-group-view-background-color);
+}
+
+.dockview-tabs-outline .dv-tab:hover:not(.dv-active-tab) {
+  background-color: var(--dv-icon-hover-background-color);
+}
+
+.dockview-tabs-pills {
+  --dv-tab-margin: 4px 2px;
+  --dv-activegroup-visiblepanel-tab-background-color: var(
+    --mantine-primary-color-filled,
+    #228be6
+  );
+  --dv-activegroup-visiblepanel-tab-color: var(
+    --mantine-primary-color-contrast,
+    #ffffff
+  );
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(
+    --mantine-primary-color-light,
+    #e7f5ff
+  );
+  --dv-inactivegroup-visiblepanel-tab-color: var(
+    --mantine-primary-color-light-color,
+    #1971c2
+  );
+}
+
+.dockview-tabs-pills .dv-tab {
+  height: calc(100% - 8px);
+  border-radius: var(--dv-tab-border-radius);
+}
+
+.dockview-tabs-pills .dv-tab:hover:not(.dv-active-tab) {
+  background-color: var(--dv-icon-hover-background-color);
+  border-radius: var(--dv-tab-border-radius);
+}

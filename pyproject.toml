@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dash-dockview"
+version = "0.1.0"
+description = "Experimental Dash components for Dockview"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+dependencies = ["dash>=4.5"]
+
+[project.optional-dependencies]
+dev = ["PyYAML>=6,<7", "pytest>=8,<10", "build>=1,<2", "playwright==1.65.3"]
+
+[tool.setuptools]
+packages = ["dash_dockview"]
+include-package-data = true
+
+[tool.setuptools.package-data]
+dash_dockview = ["*.js", "*.json", "*.txt"]
