@@ -114,13 +114,121 @@ target. Updating children does not recreate the workspace. Registration and
 cleanup add/remove individual panel IDs, title changes update the existing
 panel, and unmounting disposes the Dockview API and its resources.
 
-The default Dockview close button
-only closes the runtime panel; it does not remove its declaration from Dash,
-and reopening it is not implemented. Remove panels through `children`
-instead. Structural reordering of the Dash children list, changing a panel
-ID, replacing the root, and explicit removal can remount children; only
-Dockview positioning and normal child prop updates are intended to preserve
-them. Keep each declared panel ID stable.
+The default Dockview close button only closes the runtime panel; it does not
+remove its declaration from Dash. The workspace publishes that event through
+`panelClosed`, and a closed declaration can be reopened with `panel_action`.
+Remove panels through `children` when they should no longer exist. Structural
+reordering of the Dash children list, changing a panel ID, replacing the root,
+and explicit removal can remount children; only Dockview positioning and
+normal child prop updates are intended to preserve them. Keep each declared
+panel ID stable.
+
+`panel_action` accepts a fresh dictionary. Supported actions are `open`,
+`close`, `activate`, `move`, `maximize`, `restore`, `float`, and `dock`:
+
+```python
+{
+    "action": "move",
+    "panelId": "controls",
+    "requestId": "move-controls-1",  # change for each programmatic request
+    "position": {
+        "referencePanel": "results",
+        "direction": "left",  # within, left, right, above, or below
+        "index": 0,           # optional tab index when direction is within
+    },
+}
+```
+
+For an `open`, `position` is applied only when the declaration is currently
+closed. If no reference panel is needed, pass an edge direction such as
+`{"direction": "right"}`. To open into a floating group, use either
+`"floating": True` or a dictionary with `x`, `y`, `width`, `height`,
+`position` (`top`/`bottom` plus `left`/`right`), and `dragHandle`.
+
+`float` accepts the same floating dictionary. `dock` accepts the same
+`position` shape as `move`; omit the reference to create a group at the right
+edge or specify another edge direction. `maximize` and `restore` operate on
+the containing grid group. A floating panel must be docked before it can be
+maximized. Popout groups are intentionally not exposed.
+
+Every action publishes `panelActionResult`:
+
+```python
+{
+    "action": "move",
+    "panelId": "controls",
+    "requestId": "move-controls-1",
+    "status": "success",  # success, ignored, or error
+    "sequence": 1,
+    "message": None,
+}
+```
+
+`panelEvent` reports semantic runtime changes as Dash values:
+
+```python
+{
+    "kind": "float",      # open, close, activate, move, maximize, restore,
+                          # float, or dock
+    "panelId": "controls",
+    "origin": "user",     # user or api
+    "sequence": 2,
+    "requestId": "float-controls-1",  # present for correlated API actions
+}
+```
+
+`panelClosed` remains as the backward-compatible close-specific prop and is
+`{panelId, sequence}`. `activePanel` is the current runtime panel ID (or
+`None`). Removing a Dockview runtime tab and removing its Dash declaration are
+deliberately separate operations, so a callback may first close an overlay and
+then update `children`.
+
+Panel declarations can provide placement and constraints for their initial
+runtime creation:
+
+```python
+ddv.DockviewPanel(
+    ...,
+    id="controls",
+    title="Controls",
+    initialPosition={"referencePanel": "results", "direction": "left"},
+    initialWidth=320,
+    minimumWidth=240,
+    maximumWidth=600,
+)
+```
+
+`initialPosition`, initial/floating placement, and initial dimensions apply
+when a panel is created or reopened. Size constraints also update on an open
+panel. If a referenced panel is not yet declared or open, the wrapper retries
+after the current React/Dash update and falls back to Dockview's default
+position rather than hiding the panel.
+
+## Workspace behavior options
+
+The workspace exposes commonly useful Dockview policy options as normal Dash
+props:
+
+```python
+ddv.Dockview(
+    ...,
+    locked=False,
+    disableDnd=False,
+    defaultHeaderPosition="top",  # top, bottom, left, or right
+    singleTabMode="fullwidth",    # fullwidth or default
+    disableFloatingGroups=False,
+    floatingGroupBounds="boundedWithinViewport",
+    floatingGroupDragHandle="titlebar",  # titlebar or tabbar
+    closeEmptyGroups=True,
+    noPanelsOverlay="watermark",  # watermark or emptyGroup
+)
+```
+
+These options are passed when Dockview is created and updated with
+`api.updateOptions(...)` when their Dash props change. `locked` and
+`disableDnd` are different controls: locking prevents interactive
+drop/movement operations while retaining the programmatic API, and
+`disableDnd` disables Dockview drag and drop more broadly.
 
 ## Layout state
 
@@ -170,3 +278,133 @@ expected result and failure condition. `tests/test_layout.py` automates them.
 
 No custom localStorage persistence, floating/pop-out API,
 custom headers, event API, or other Dockview views are provided.
+
+## Stable content hosts
+
+Every `DockviewPanel` creates a persistent content host with
+`data-dash-dockview-panel` and `data-dash-dockview-panel-id` attributes.
+`contentId`, `contentClassName`, and `contentStyle` can make that host directly
+addressable for CSS, measurement, or portal targets. `contentId` must be
+unique in the page.
+
+For example, a portal-based component can use `portalProps.target` set to
+`"#controls-portal-host"` when the corresponding panel declares
+`contentId="controls-portal-host"`. This is opt-in: fixed-position viewport
+overlays often should continue to portal to `body`.
+
+## Stacking and containment
+
+Dockview panel hosts use scrolling overflow, but body-portaled overlays are no
+longer descendants of that host. Consequently:
+
+- A body portal is not clipped by the panel and generally uses viewport
+  coordinates. It can outlive a runtime panel close until its owning Dash
+  component is unmounted or its `opened` prop is set to false.
+- A panel-host portal is clipped by that panel and participates in its
+  scrolling and stacking context. Use this only for overlays that should be
+  panel-contained.
+- Z-index must be coordinated at the application level. A Dockview tab or
+  floating group should not depend on a particular UI framework's overlay
+  z-index.
+- Focus traps, outside-click handling, Escape handling, and scroll locking
+  belong to the overlay component, not Dockview. Closing a panel should close
+  panel-owned overlays before removing the Dash declaration.
+
+## Dash Mantine Components compatibility
+
+The compatibility probe targets Dash Mantine Components 3.0.0 with Dash 4.5.2
+and React 19.2.4. It includes normal controls, Slider, Popover, HoverCard,
+Tooltip, Drawer, Modal, and the DMC `FloatingWindow` component. Run it with:
+
+```bash
+python manual_tests/dmc_compatibility.py
+python -m pytest tests/test_dmc_compatibility.py
+```
+
+Observed behavior:
+
+| Surface | Behavior |
+| --- | --- |
+| Text input, Select, Checkbox, Slider | Render and remain usable after panel drag, tab regrouping, and group changes; callbacks continue to run. |
+| Popover | Opens from a DMC target and remains associated with the target after panel movement. |
+| HoverCard and Tooltip | Render and open normally in the panel. |
+| Drawer and Modal | Render correctly; Escape closes them and no console or page errors are reported. |
+| FloatingWindow | Renders as a viewport-fixed, portaled window. It remains visible after closing its declaring Dockview panel. |
+| Dockview inside DMC containers | A nested Dockview workspace renders inside a DMC panel and can retain its own tabs. |
+
+The high-risk limitation is panel close with portaled overlays. Dockview's
+close button removes the runtime panel but does not remove or remount its Dash
+declaration. DMC components that portal to `document.body`, especially
+`FloatingWindow`, Modal, and Drawer, can therefore outlive or lose the context
+of their declaring panel. Modal and Drawer dismissal worked in the probe, but
+any close-policy change should be coordinated with Dockview panel close and
+declaration lifecycle.
+
+Other likely limitations to validate in larger applications are stacking
+contexts and z-index ownership, viewport-fixed positioning after panel
+movement, nested scrolling, focus traps, and programmatic reopen after runtime
+close. The current mitigation is to keep overlays in the panel as normal,
+non-destructive flows unless portal behavior is explicitly required. If a
+panel must control an overlay, use callback state that closes the overlay
+before removing the panel declaration.
+
+## Compatibility remediation priorities
+
+1. **Add a Dockview close/remove event.** The runtime close button and
+   declarative Dash child list are currently independent. Expose closed panel
+   IDs or a close-request callback so applications can close DMC overlays and
+   update `children` deliberately instead of leaving both lifecycles implicit.
+2. **Make panel hosts observable and safely scoped.** A stable panel ID or
+   named host attribute would let DMC and other portal-based components choose
+   a panel-local portal target when desired. This should remain opt-in because
+   viewport-fixed windows and modals should commonly keep viewport/body portals.
+3. **Document stacking and containment boundaries.** Dockview should not
+   attempt to move or clip DMC overlays itself. Apps should choose
+   `withinPortal=False` only when panel containment is intentional, and DMC
+   popups should use DMC's `portalProps.target` when a stable named target is
+   required.
+4. **Keep DMC and Dockview independent.** The observed normal DMC
+   components already work through the existing React portal. A DMC-side change
+   is warranted only if repeated testing finds a library-wide portal or close
+   lifecycle defect rather than a Dockview close-policy problem. Dockview must
+   not import or depend on DMC, and DMC must not be required for any Dockview
+   feature.
+
+## Optional theme integration
+
+Dockview's default appearance remains `dockview-theme-abyss`. An explicit
+Mantine-compatible preset is available without importing DMC or inspecting a
+React context:
+
+```python
+ddv.Dockview(
+    ...,
+    theme_preset="mantine",
+    tab_variant="default",
+)
+```
+
+The preset reads Mantine CSS variables when `MantineProvider` is present and
+falls back to a neutral light palette otherwise. It follows Mantine
+light/dark and primary-color changes automatically. `tab_variant` is
+independent of the palette and accepts `default` (underline), `outline`, or
+`pills`.
+
+For custom styling, `theme` also accepts a dictionary of Dockview CSS
+variables. `theme_overrides` can override either the Mantine preset or a
+dictionary theme:
+
+```python
+ddv.Dockview(
+    ...,
+    theme_preset="mantine",
+    tab_variant="outline",
+    theme_overrides={
+        "--dv-tabs-and-actions-container-height": "48px",
+    },
+)
+```
+
+There is no automatic `inheritMantineTheme` behavior. The preset is opt-in,
+uses CSS inheritance rather than a DMC import, and keeps DMC as an optional
+peer in the application rather than a package requirement.

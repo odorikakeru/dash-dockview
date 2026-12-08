@@ -32,14 +32,92 @@ Keyword arguments:
 - id (string; optional):
     Dash component ID.
 
+- activePanel (string; optional):
+    Active runtime panel ID.
+
 - className (string; optional):
     Additional CSS class.
+
+- closeEmptyGroups (boolean; optional):
+    Remove groups after their last panel closes.
+
+- defaultHeaderPosition (a value equal to: None, 'top', 'bottom', 'left', 'right'; optional):
+    Default position of group tab headers.
+
+- disableDnd (boolean; optional):
+    Disable all drag-and-drop interactions.
+
+- disableFloatingGroups (boolean; optional):
+    Disable floating groups.
+
+- floatingGroupBounds (dict; optional):
+    Bounds applied while moving or resizing floating groups.
+
+    `floatingGroupBounds` is a dict with keys:
+
+    - minimumHeightWithinViewport (number; optional)
+
+    - minimumWidthWithinViewport (number; optional)
+
+- floatingGroupDragHandle (a value equal to: None, 'titlebar', 'tabbar'; optional):
+    Handle used to drag floating groups.
 
 - layout (boolean | number | string | dict | list; optional):
     Serialized Dockview layout (Dockview's native `toJSON()` output).
     Updated when the user changes the arrangement; setting it restores
     that arrangement. `children` remain authoritative for which panels
     exist.
+
+- locked (boolean; optional):
+    Lock panel and group movement.
+
+- noPanelsOverlay (a value equal to: None, 'emptyGroup', 'watermark'; optional):
+    Empty workspace treatment.
+
+- panelActionResult (dict; optional):
+    Result of the most recent programmatic panel action.
+
+    `panelActionResult` is a dict with keys:
+
+    - action (a value equal to: 'open', 'move', 'dock', 'float', 'close', 'activate', 'maximize', 'restore'; required)
+
+    - panelId (string; required)
+
+    - status (a value equal to: 'success', 'ignored', 'error'; required)
+
+    - sequence (number; required)
+
+    - requestId (string | number; optional)
+
+    - message (string; optional)
+
+- panelClosed (dict; optional):
+    Most recent runtime panel close.
+
+    `panelClosed` is a dict with keys:
+
+    - panelId (string; required)
+
+    - sequence (number; required)
+
+- panelEvent (dict; optional):
+    Most recent semantic panel lifecycle or movement event.
+
+    `panelEvent` is a dict with keys:
+
+    - kind (a value equal to: 'open', 'move', 'dock', 'float', 'close', 'activate', 'maximize', 'restore'; required)
+
+    - panelId (string; required)
+
+    - origin (a value equal to: 'user', 'api'; required)
+
+    - sequence (number; required)
+
+    - requestId (string | number; optional)
+
+- panel_action (boolean | number | string | dict | list; optional):
+    Programmatically open, close, move, float, dock, maximize,
+    restore, or activate a panel.
 
 - persisted_props (boolean | number | string | dict | list; optional):
     Props to persist.
@@ -50,12 +128,68 @@ Keyword arguments:
 - persistence_type (a value equal to: None, 'local', 'session', 'memory'; optional):
     Where persisted props are stored.
 
-- setProps (optional):
-    Dash callback used to publish prop updates."""
+- setProps (dict; optional):
+    Dash callback used to publish prop updates.
+
+    `setProps` is a dict with keys:
+
+
+- singleTabMode (a value equal to: None, 'fullwidth', 'default'; optional):
+    Width behavior of the tab in single-tab groups.
+
+- tab_variant (a value equal to: None, 'default', 'outline', 'pills'; optional):
+    Visual treatment for panel tabs.
+
+- theme (boolean | number | string | dict | list; optional):
+    CSS variables applied to the workspace.
+
+- theme_overrides (boolean | number | string | dict | list; optional):
+    CSS variables that override the selected built-in or custom theme.
+
+- theme_preset (a value equal to: None, 'mantine'; optional):
+    Optional built-in theme adapter."""
     _children_props: typing.List[str] = []
     _base_nodes = ['children']
     _namespace = 'dash_dockview'
     _type = 'Dockview'
+    PanelClosed = TypedDict(
+        "PanelClosed",
+            {
+            "panelId": str,
+            "sequence": NumberType
+        }
+    )
+
+    PanelEvent = TypedDict(
+        "PanelEvent",
+            {
+            "kind": Literal["open", "move", "dock", "float", "close", "activate", "maximize", "restore"],
+            "panelId": str,
+            "origin": Literal["user", "api"],
+            "sequence": NumberType,
+            "requestId": NotRequired[typing.Union[str, NumberType]]
+        }
+    )
+
+    PanelActionResult = TypedDict(
+        "PanelActionResult",
+            {
+            "action": Literal["open", "move", "dock", "float", "close", "activate", "maximize", "restore"],
+            "panelId": str,
+            "status": Literal["success", "ignored", "error"],
+            "sequence": NumberType,
+            "requestId": NotRequired[typing.Union[str, NumberType]],
+            "message": NotRequired[typing.Union[str]]
+        }
+    )
+
+    FloatingGroupBounds = TypedDict(
+        "FloatingGroupBounds",
+            {
+            "minimumHeightWithinViewport": NotRequired[typing.Union[NumberType]],
+            "minimumWidthWithinViewport": NotRequired[typing.Union[NumberType]]
+        }
+    )
 
 
     def __init__(
@@ -65,14 +199,32 @@ Keyword arguments:
         style: typing.Optional[typing.Any] = None,
         className: typing.Optional[typing.Union[str]] = None,
         layout: typing.Optional[typing.Any] = None,
+        panel_action: typing.Optional[typing.Any] = None,
+        activePanel: typing.Optional[typing.Union[str]] = None,
+        panelClosed: typing.Optional[typing.Union["PanelClosed"]] = None,
+        panelEvent: typing.Optional[typing.Union["PanelEvent"]] = None,
+        panelActionResult: typing.Optional[typing.Union["PanelActionResult"]] = None,
+        locked: typing.Optional[typing.Union[bool]] = None,
+        disableDnd: typing.Optional[typing.Union[bool]] = None,
+        defaultHeaderPosition: typing.Optional[Literal[None, "top", "bottom", "left", "right"]] = None,
+        singleTabMode: typing.Optional[Literal[None, "fullwidth", "default"]] = None,
+        disableFloatingGroups: typing.Optional[typing.Union[bool]] = None,
+        floatingGroupBounds: typing.Optional[typing.Union[Literal["boundedWithinViewport"], "FloatingGroupBounds"]] = None,
+        floatingGroupDragHandle: typing.Optional[Literal[None, "titlebar", "tabbar"]] = None,
+        closeEmptyGroups: typing.Optional[typing.Union[bool]] = None,
+        noPanelsOverlay: typing.Optional[Literal[None, "emptyGroup", "watermark"]] = None,
+        theme: typing.Optional[typing.Any] = None,
+        theme_preset: typing.Optional[Literal[None, "mantine"]] = None,
+        theme_overrides: typing.Optional[typing.Any] = None,
+        tab_variant: typing.Optional[Literal[None, "default", "outline", "pills"]] = None,
         persistence: typing.Optional[typing.Union[str, NumberType, bool]] = None,
         persisted_props: typing.Optional[typing.Any] = None,
         persistence_type: typing.Optional[Literal[None, "local", "session", "memory"]] = None,
         **kwargs
     ):
-        self._prop_names = ['children', 'id', 'className', 'layout', 'persisted_props', 'persistence', 'persistence_type', 'setProps', 'style']
+        self._prop_names = ['children', 'id', 'activePanel', 'className', 'closeEmptyGroups', 'defaultHeaderPosition', 'disableDnd', 'disableFloatingGroups', 'floatingGroupBounds', 'floatingGroupDragHandle', 'layout', 'locked', 'noPanelsOverlay', 'panelActionResult', 'panelClosed', 'panelEvent', 'panel_action', 'persisted_props', 'persistence', 'persistence_type', 'setProps', 'singleTabMode', 'style', 'tab_variant', 'theme', 'theme_overrides', 'theme_preset']
         self._valid_wildcard_attributes =            []
-        self.available_properties = ['children', 'id', 'className', 'layout', 'persisted_props', 'persistence', 'persistence_type', 'setProps', 'style']
+        self.available_properties = ['children', 'id', 'activePanel', 'className', 'closeEmptyGroups', 'defaultHeaderPosition', 'disableDnd', 'disableFloatingGroups', 'floatingGroupBounds', 'floatingGroupDragHandle', 'layout', 'locked', 'noPanelsOverlay', 'panelActionResult', 'panelClosed', 'panelEvent', 'panel_action', 'persisted_props', 'persistence', 'persistence_type', 'setProps', 'singleTabMode', 'style', 'tab_variant', 'theme', 'theme_overrides', 'theme_preset']
         self.available_wildcard_properties =            []
         _explicit_args = kwargs.pop('_explicit_args')
         _locals = locals()
