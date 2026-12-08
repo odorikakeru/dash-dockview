@@ -80,6 +80,8 @@ def test_panel_actions_close_event_and_stable_host(lifecycle_demo):
     playwright.expect(controls).to_have_count(0)
     playwright.expect(page.locator("#closed-panel")).to_have_text("controls")
     playwright.expect(page.locator("#closed-sequence")).to_have_text("1")
+    playwright.expect(page.locator("#panel-event-kind")).to_have_text("close")
+    playwright.expect(page.locator("#panel-event-origin")).to_have_text("api")
 
     page.get_by_role("button", name="Open with Dash").click()
     playwright.expect(controls).to_be_visible()
@@ -103,4 +105,6 @@ def test_user_close_publishes_panel_event(lifecycle_demo):
     controls.locator(".dv-default-tab-action").click()
     playwright.expect(controls).to_have_count(0)
     playwright.expect(page.locator("#closed-panel")).to_have_text("controls")
+    playwright.expect(page.locator("#panel-event-kind")).to_have_text("close")
+    playwright.expect(page.locator("#panel-event-origin")).to_have_text("user")
     assert not errors

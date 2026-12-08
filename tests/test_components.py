@@ -22,6 +22,42 @@ def test_required_panel_metadata():
         ddv.DockviewPanel("content", title="Missing ID")
 
 
+def test_extended_layout_props_are_serialized():
+    panel = ddv.DockviewPanel(
+        "content",
+        id="panel",
+        title="Panel",
+        initialPosition={"referencePanel": "other", "direction": "right"},
+        floating={"width": 320, "height": 240, "position": {"top": 10, "left": 20}},
+        minimumWidth=160,
+        maximumHeight=600,
+    )
+    workspace = ddv.Dockview(
+        panel,
+        id="workspace",
+        locked=True,
+        disableDnd=True,
+        defaultHeaderPosition="left",
+        singleTabMode="fullwidth",
+        disableFloatingGroups=False,
+        floatingGroupBounds={"minimumHeightWithinViewport": 100},
+        floatingGroupDragHandle="titlebar",
+        closeEmptyGroups=False,
+        noPanelsOverlay="emptyGroup",
+    )
+
+    panel_props = panel.to_plotly_json()["props"]
+    workspace_props = workspace.to_plotly_json()["props"]
+    assert panel_props["initialPosition"]["referencePanel"] == "other"
+    assert panel_props["floating"]["position"] == {"top": 10, "left": 20}
+    assert panel_props["minimumWidth"] == 160
+    assert workspace_props["locked"] is True
+    assert workspace_props["defaultHeaderPosition"] == "left"
+    assert workspace_props["floatingGroupBounds"] == {
+        "minimumHeightWithinViewport": 100
+    }
+
+
 def test_dash_serves_bundle_and_layout():
     app = Dash(__name__)
     app.layout = ddv.Dockview(

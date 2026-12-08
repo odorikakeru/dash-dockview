@@ -41,12 +41,79 @@ Keyword arguments:
 - contentStyle (boolean | number | string | dict | list; optional):
     Optional CSS styles for the stable panel content host.
 
+- floating (dict; optional):
+    Open this panel in a floating group, optionally at a specific
+    position and size.
+
+    `floating` is a boolean | dict with keys:
+
+    - x (number; optional)
+
+    - y (number; optional)
+
+    - width (number; optional)
+
+    - height (number; optional)
+
+    - position (dict; optional)
+
+        `position` is a dict with keys:
+
+        - top (number; required)
+
+        - left (number; required)
+
+    - dragHandle (a value equal to: None, 'titlebar', 'tabbar'; optional)
+
+- inactive (boolean; optional):
+    Add the panel without making it active.
+
+- initialHeight (number; optional):
+    Preferred initial panel height.
+
+- initialPosition (boolean | number | string | dict | list; optional):
+    Initial placement, relative to another panel.
+
+- initialWidth (number; optional):
+    Preferred initial panel width.
+
+- maximumHeight (number; optional):
+    Maximum allowed panel height.
+
+- maximumWidth (number; optional):
+    Maximum allowed panel width.
+
+- minimumHeight (number; optional):
+    Minimum allowed panel height.
+
+- minimumWidth (number; optional):
+    Minimum allowed panel width.
+
 - title (string; required):
     Text displayed on the panel tab."""
     _children_props: typing.List[str] = []
     _base_nodes = ['children']
     _namespace = 'dash_dockview'
     _type = 'DockviewPanel'
+    FloatingPosition = TypedDict(
+        "FloatingPosition",
+            {
+            "top": NumberType,
+            "left": NumberType
+        }
+    )
+
+    Floating = TypedDict(
+        "Floating",
+            {
+            "x": NotRequired[typing.Union[NumberType]],
+            "y": NotRequired[typing.Union[NumberType]],
+            "width": NotRequired[typing.Union[NumberType]],
+            "height": NotRequired[typing.Union[NumberType]],
+            "position": NotRequired[typing.Union["FloatingPosition"]],
+            "dragHandle": NotRequired[Literal[None, "titlebar", "tabbar"]]
+        }
+    )
 
 
     def __init__(
@@ -54,14 +121,23 @@ Keyword arguments:
         children: typing.Optional[ComponentType] = None,
         id: typing.Optional[typing.Union[str, dict]] = None,
         title: typing.Optional[str] = None,
+        initialPosition: typing.Optional[typing.Any] = None,
+        floating: typing.Optional[typing.Union[bool, "Floating"]] = None,
+        inactive: typing.Optional[typing.Union[bool]] = None,
+        initialWidth: typing.Optional[typing.Union[NumberType]] = None,
+        initialHeight: typing.Optional[typing.Union[NumberType]] = None,
+        minimumWidth: typing.Optional[typing.Union[NumberType]] = None,
+        minimumHeight: typing.Optional[typing.Union[NumberType]] = None,
+        maximumWidth: typing.Optional[typing.Union[NumberType]] = None,
+        maximumHeight: typing.Optional[typing.Union[NumberType]] = None,
         contentId: typing.Optional[typing.Union[str]] = None,
         contentClassName: typing.Optional[typing.Union[str]] = None,
         contentStyle: typing.Optional[typing.Any] = None,
         **kwargs
     ):
-        self._prop_names = ['children', 'id', 'contentClassName', 'contentId', 'contentStyle', 'title']
+        self._prop_names = ['children', 'id', 'contentClassName', 'contentId', 'contentStyle', 'floating', 'inactive', 'initialHeight', 'initialPosition', 'initialWidth', 'maximumHeight', 'maximumWidth', 'minimumHeight', 'minimumWidth', 'title']
         self._valid_wildcard_attributes =            []
-        self.available_properties = ['children', 'id', 'contentClassName', 'contentId', 'contentStyle', 'title']
+        self.available_properties = ['children', 'id', 'contentClassName', 'contentId', 'contentStyle', 'floating', 'inactive', 'initialHeight', 'initialPosition', 'initialWidth', 'maximumHeight', 'maximumWidth', 'minimumHeight', 'minimumWidth', 'title']
         self.available_wildcard_properties =            []
         _explicit_args = kwargs.pop('_explicit_args')
         _locals = locals()
