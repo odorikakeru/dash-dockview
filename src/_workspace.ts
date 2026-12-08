@@ -7,7 +7,7 @@ import type {
 import {
   createTabControlsRenderer,
   resolveTabControls,
-  TabControlItem,
+  TabControlAction,
   TabControlState,
   TabControls,
 } from "./_tabControls";
@@ -87,6 +87,12 @@ export interface PanelActionResult {
   message?: string;
 }
 
+export interface TabControlEvent {
+  panelId: string;
+  itemId: string;
+  sequence: number;
+}
+
 export interface PanelState {
   panelId: string;
   title: string;
@@ -110,6 +116,7 @@ export interface WorkspaceUpdate {
   };
   panelEvent?: PanelEvent;
   panelActionResult?: PanelActionResult;
+  tabControlEvent?: TabControlEvent;
 }
 
 interface PanelActionBase {
@@ -215,6 +222,7 @@ export class Workspace {
   private panelStatesSerialized = new Map<string, string>();
   private tabControls: TabControls | undefined;
   private userActionDepth = 0;
+  private tabControlSequence = 0;
 
   setTabControls(tabControls: TabControls | undefined): void {
     this.tabControls = tabControls;
@@ -226,13 +234,14 @@ export class Workspace {
   ): ReturnType<typeof createTabControlsRenderer> | undefined {
     if (name !== "dash-tab-controls") return undefined;
     const entry = this.panels.get(id);
-    const items = entry
+    const configuration = entry
       ? resolveTabControls(entry.tabControls, this.tabControls)
       : undefined;
-    if (!items) return undefined;
-    return createTabControlsRenderer(entry?.title ?? id, items, {
+    if (!configuration) return undefined;
+    return createTabControlsRenderer(entry?.title ?? id, configuration, {
       state: () => this.tabControlState(id),
       run: (item) => this.runTabControl(id, item),
+      custom: (itemId) => this.publishTabControlEvent(id, itemId),
     });
   }
 
@@ -783,7 +792,7 @@ export class Workspace {
     };
   }
 
-  private runTabControl(panelId: string, item: TabControlItem): void {
+  private runTabControl(panelId: string, item: TabControlAction): void {
     const state = this.tabControlState(panelId);
     const action =
       item === "maximize_restore"
@@ -799,6 +808,16 @@ export class Workspace {
     } finally {
       this.userActionDepth -= 1;
     }
+  }
+
+  private publishTabControlEvent(panelId: string, itemId: string): void {
+    this.publish?.({
+      tabControlEvent: {
+        panelId,
+        itemId,
+        sequence: ++this.tabControlSequence,
+      },
+    });
   }
 
   private addDeferred(panel: PanelEntry): void {

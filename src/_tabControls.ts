@@ -4,15 +4,42 @@ import {
   TabPartInitParameters,
 } from "dockview-react";
 
-export type TabControlItem = "maximize_restore" | "float_dock";
+export type TabControlAction = "maximize_restore" | "float_dock";
+
+export interface TabControlLabel {
+  default: string;
+  alternate?: string;
+}
+
+export interface TabControlItem {
+  action?: TabControlAction;
+  id?: string;
+  label?: string | TabControlLabel;
+  ariaLabel?: string | TabControlLabel;
+  disabled?: boolean;
+  separator?: boolean;
+}
 
 export interface TabControlsOptions {
-  items?: TabControlItem[];
+  items?: Array<TabControlAction | TabControlItem>;
+  menuLabel?: string;
 }
 
 export type TabControls = boolean | TabControlsOptions;
 
-const DEFAULT_ITEMS: TabControlItem[] = ["maximize_restore", "float_dock"];
+export interface ResolvedTabControlItem {
+  action?: TabControlAction;
+  id: string;
+  label?: string | TabControlLabel;
+  ariaLabel?: string | TabControlLabel;
+  disabled: boolean;
+  separator: boolean;
+}
+
+export interface ResolvedTabControls {
+  items: ResolvedTabControlItem[];
+  menuLabel: string;
+}
 
 export interface TabControlState {
   maximized: boolean;
@@ -21,35 +48,151 @@ export interface TabControlState {
 
 export interface TabControlController {
   state(): TabControlState;
-  run(item: TabControlItem): void;
+  run(action: TabControlAction): void;
+  custom(itemId: string): void;
+}
+
+const DEFAULT_ITEMS: TabControlAction[] = ["maximize_restore", "float_dock"];
+
+const DEFAULT_MENU_LABEL = "Actions for {title}";
+
+function normalizeItem(
+  item: TabControlAction | TabControlItem,
+): ResolvedTabControlItem {
+  if (typeof item === "string") {
+    return {
+      action: item,
+      id: item,
+      disabled: false,
+      separator: false,
+    };
+  }
+  if (item.separator) {
+    return {
+      id: "separator",
+      disabled: true,
+      separator: true,
+    };
+  }
+  if (item.action) {
+    return {
+      action: item.action,
+      id: item.id ?? item.action,
+      label: item.label,
+      ariaLabel: item.ariaLabel,
+      disabled: item.disabled ?? false,
+      separator: false,
+    };
+  }
+  if (!item.id || item.label === undefined) {
+    throw new Error('A custom tab control requires both "id" and "label"');
+  }
+  return {
+    id: item.id,
+    label: item.label,
+    ariaLabel: item.ariaLabel,
+    disabled: item.disabled ?? false,
+    separator: false,
+  };
+}
+
+function normalizeConfig(
+  value: Exclude<TabControls, false>,
+  fallback?: ResolvedTabControls,
+): ResolvedTabControls {
+  const configured =
+    value === true
+      ? { items: DEFAULT_ITEMS }
+      : {
+          items: value.items ?? fallback?.items ?? DEFAULT_ITEMS,
+          menuLabel: value.menuLabel ?? fallback?.menuLabel,
+        };
+  const items = configured.items.map(normalizeItem);
+  const ids = new Set<string>();
+  for (const item of items) {
+    if (item.separator) continue;
+    if (ids.has(item.id)) {
+      throw new Error(`Duplicate tab control id: ${item.id}`);
+    }
+    ids.add(item.id);
+  }
+  return {
+    items,
+    menuLabel:
+      "menuLabel" in configured
+        ? (configured.menuLabel ?? DEFAULT_MENU_LABEL)
+        : DEFAULT_MENU_LABEL,
+  };
 }
 
 export function resolveTabControls(
   panel: TabControls | undefined,
   workspace: TabControls | undefined,
-): TabControlItem[] | undefined {
-  const selected = panel === undefined ? workspace : panel;
-  if (selected === undefined || selected === false) return undefined;
-  if (selected === true) return [...DEFAULT_ITEMS];
-  const items = selected.items ?? DEFAULT_ITEMS;
-  return items.length > 0 ? [...new Set(items)] : undefined;
+): ResolvedTabControls | undefined {
+  const workspaceConfig =
+    workspace === undefined || workspace === false
+      ? undefined
+      : normalizeConfig(workspace);
+  if (panel === undefined) return workspaceConfig;
+  if (panel === false) return undefined;
+  if (panel === true) {
+    return normalizeConfig(
+      workspaceConfig ? { menuLabel: workspaceConfig.menuLabel } : true,
+    );
+  }
+  return normalizeConfig(panel, workspaceConfig);
 }
 
-function controlLabel(item: TabControlItem, state: TabControlState): string {
-  if (item === "maximize_restore") {
-    return state.maximized ? "Restore panel" : "Maximize panel";
+function alternate(item: TabControlAction, state: TabControlState): boolean {
+  if (item === "maximize_restore") return state.maximized;
+  return state.location === "floating";
+}
+
+function resolveLabel(
+  label: string | TabControlLabel | undefined,
+  useAlternate: boolean,
+  fallback: string,
+): string {
+  if (typeof label === "string") return label;
+  if (!label) return fallback;
+  return (useAlternate ? label.alternate : label.default) ?? label.default;
+}
+
+function controlLabel(
+  item: ResolvedTabControlItem,
+  state: TabControlState,
+): string {
+  if (!item.action) {
+    return resolveLabel(item.label, false, item.id);
   }
-  return state.location === "floating" ? "Dock panel" : "Float panel";
+  const isAlternate = alternate(item.action, state);
+  const fallback =
+    item.action === "maximize_restore"
+      ? isAlternate
+        ? "Restore panel"
+        : "Maximize panel"
+      : isAlternate
+        ? "Dock panel"
+        : "Float panel";
+  return resolveLabel(item.label, isAlternate, fallback);
 }
 
 function controlDisabled(
-  item: TabControlItem,
+  item: ResolvedTabControlItem,
   state: TabControlState,
 ): boolean {
-  if (item === "maximize_restore") {
+  if (item.disabled) return true;
+  if (item.action === "maximize_restore") {
     return state.location !== "grid";
   }
-  return state.location === "popout" || state.location === "closed";
+  if (item.action === "float_dock") {
+    return state.location === "popout" || state.location === "closed";
+  }
+  return false;
+}
+
+function menuLabel(template: string, title: string): string {
+  return template.split("{title}").join(title);
 }
 
 class PanelTabRenderer implements ITabRenderer {
@@ -58,15 +201,20 @@ class PanelTabRenderer implements ITabRenderer {
   private menu: HTMLDivElement | undefined;
   private cleanup: Array<() => void> = [];
   private menuCleanup: Array<() => void> = [];
+  private title: string;
 
   constructor(
-    private readonly title: string,
-    private readonly items: TabControlItem[],
+    title: string,
+    private readonly configuration: ResolvedTabControls,
     private readonly controller: TabControlController,
   ) {
+    this.title = title;
     this.controls.type = "button";
     this.controls.className = "dv-tab-controls-button";
-    this.controls.setAttribute("aria-label", `Actions for ${title}`);
+    this.controls.setAttribute(
+      "aria-label",
+      menuLabel(configuration.menuLabel, title),
+    );
     this.controls.setAttribute("aria-haspopup", "menu");
     this.controls.setAttribute("aria-expanded", "false");
     this.controls.textContent = "\u22ee";
@@ -79,11 +227,21 @@ class PanelTabRenderer implements ITabRenderer {
   init(parameters: TabPartInitParameters): void {
     this.tab.init(parameters);
     if (parameters.tabLocation !== "header") return;
-    this.tab.element.appendChild(this.controls);
+    const closeAction = this.tab.element.querySelector(
+      ".dv-default-tab-action",
+    );
+    this.tab.element.insertBefore(this.controls, closeAction);
 
     const titleChange = parameters.api.onDidTitleChange(({ title }) => {
-      this.controls.setAttribute("aria-label", `Actions for ${title}`);
+      this.title = title;
+      this.controls.setAttribute(
+        "aria-label",
+        menuLabel(this.configuration.menuLabel, title),
+      );
     });
+    const locationChange = parameters.api.onDidLocationChange(() =>
+      this.closeMenu(),
+    );
     const onPointerDown = (event: Event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -95,14 +253,11 @@ class PanelTabRenderer implements ITabRenderer {
     };
     this.controls.addEventListener("pointerdown", onPointerDown);
     this.controls.addEventListener("click", onClick);
-    const locationChange = parameters.api.onDidLocationChange(() =>
-      this.closeMenu(),
-    );
     this.cleanup.push(
       () => titleChange.dispose(),
+      () => locationChange.dispose(),
       () => this.controls.removeEventListener("pointerdown", onPointerDown),
       () => this.controls.removeEventListener("click", onClick),
-      () => locationChange.dispose(),
     );
   }
 
@@ -137,18 +292,39 @@ class PanelTabRenderer implements ITabRenderer {
       menu.style.setProperty(variable, computed.getPropertyValue(variable));
     }
 
-    for (const item of this.items) {
+    for (const item of this.configuration.items) {
+      if (item.separator) {
+        const separator = ownerDocument.createElement("div");
+        separator.className = "dv-tab-controls-menu-separator";
+        separator.setAttribute("role", "separator");
+        menu.appendChild(separator);
+        continue;
+      }
       const action = ownerDocument.createElement("button");
       action.type = "button";
+      action.tabIndex = -1;
       action.className = "dv-tab-controls-menu-item";
       action.setAttribute("role", "menuitem");
-      action.tabIndex = -1;
-      action.textContent = controlLabel(item, state);
+      const label = controlLabel(item, state);
+      action.textContent = label;
+      action.setAttribute(
+        "aria-label",
+        item.ariaLabel
+          ? resolveLabel(
+              item.ariaLabel,
+              Boolean(item.action && alternate(item.action, state)),
+              label,
+            )
+          : label,
+      );
       action.disabled = controlDisabled(item, state);
       action.addEventListener("click", (event) => {
         event.preventDefault();
         event.stopPropagation();
-        if (!action.disabled) this.controller.run(item);
+        if (!action.disabled) {
+          if (item.action) this.controller.run(item.action);
+          else this.controller.custom(item.id);
+        }
         this.closeMenu(true);
       });
       menu.appendChild(action);
@@ -233,8 +409,8 @@ class PanelTabRenderer implements ITabRenderer {
 
 export function createTabControlsRenderer(
   title: string,
-  items: TabControlItem[],
+  configuration: ResolvedTabControls,
   controller: TabControlController,
 ): ITabRenderer {
-  return new PanelTabRenderer(title, items, controller);
+  return new PanelTabRenderer(title, configuration, controller);
 }

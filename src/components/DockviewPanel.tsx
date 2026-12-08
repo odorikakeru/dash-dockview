@@ -52,7 +52,29 @@ interface Props {
   tabControls?:
     | boolean
     | {
-        items?: Array<"maximize_restore" | "float_dock">;
+        menuLabel?: string;
+        items?: Array<
+          | "maximize_restore"
+          | "float_dock"
+          | {
+              action?: "maximize_restore" | "float_dock";
+              id?: string;
+              label?:
+                | string
+                | {
+                    default: string;
+                    alternate?: string;
+                  };
+              ariaLabel?:
+                | string
+                | {
+                    default: string;
+                    alternate?: string;
+                  };
+              disabled?: boolean;
+              separator?: boolean;
+            }
+        >;
       };
   /** Current state of this declared panel. */
   panelState?: PanelState;

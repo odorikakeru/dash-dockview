@@ -104,7 +104,9 @@ Keyword arguments:
 
     `tabControls` is a boolean | dict with keys:
 
-    - items (list of a value equal to: 'maximize_restore', 'float_dock's; optional)
+    - menuLabel (string; optional)
+
+    - items (boolean | number | string | dict | list; optional)
 
 - title (string; required):
     Text displayed on the panel tab."""
@@ -135,7 +137,8 @@ Keyword arguments:
     TabControls = TypedDict(
         "TabControls",
             {
-            "items": NotRequired[typing.Union[typing.Sequence[Literal["maximize_restore", "float_dock"]]]]
+            "menuLabel": NotRequired[typing.Union[str]],
+            "items": NotRequired[typing.Any]
         }
     )
 

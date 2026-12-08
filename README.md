@@ -321,7 +321,23 @@ ddv.Dockview(
             ...,
             id="output",
             title="Output",
-            tabControls={"items": ["float_dock"]},
+            tabControls={
+                "menuLabel": "Panel actions for {title}",
+                "items": [
+                    {
+                        "action": "float_dock",
+                        "label": {
+                            "default": "Float",
+                            "alternate": "Dock",
+                        },
+                    },
+                    {"separator": True},
+                    {
+                        "id": "settings",
+                        "label": "Settings",
+                    },
+                ],
+            },
         ),
         ddv.DockviewPanel(
             ...,
@@ -340,10 +356,30 @@ the workspace default; omitting it inherits the workspace value. These are
 initial-render controls because changing a Dockview tab renderer at runtime
 would otherwise require replacing the runtime panel and can remount content.
 
-The existing close button is independent. Menu actions publish the same
-`panelEvent` values as callback-driven actions, with `"origin": "user"`.
-Maximize operates on the panel's whole Dockview group. The menu supports
-keyboard navigation, Escape, outside click, and focus restoration.
+An item may be a built-in action name, or an object. Built-in actions can
+override `id`, `label`, `ariaLabel`, and `disabled`. Stateful labels use
+`default` and `alternate` values for maximize/restore and float/dock. Custom
+items provide `id` and `label`; selecting one publishes `tabControlEvent`:
+
+```python
+{
+    "panelId": "output",
+    "itemId": "settings",
+    "sequence": 1,
+}
+```
+
+`menuLabel` supports a `{title}` placeholder for localization. A
+`{"separator": True}` item adds a divider.
+
+The existing close button is independent and remains the rightmost action.
+Built-in menu actions publish the same `panelEvent` values as callback-driven
+actions, with `"origin": "user"`. Maximize operates on the panel's whole
+Dockview group. The menu supports keyboard navigation, Escape, outside click,
+and focus restoration. Icon rendering is intentionally not coupled to a
+specific icon library in this initial API; custom menu events allow
+applications to own richer follow-up UI without adding a dependency to
+dash-dockview.
 
 ## Layout state
 

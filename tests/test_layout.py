@@ -279,16 +279,30 @@ def test_callback_panel_controls_and_semantic_events(open_app):
     expect(page.get_by_role("button", name="Actions for A")).to_have_count(0)
     b_tab = page.get_by_role("tab", name="B")
     expect(b_tab.get_by_role("button", name="Actions for B")).to_have_count(1)
+    assert b_tab.locator(".dv-default-tab > *").evaluate_all(
+        """nodes => nodes.findIndex(node =>
+            node.classList.contains("dv-tab-controls-button")
+        ) < nodes.findIndex(node =>
+            node.classList.contains("dv-default-tab-action")
+        )"""
+    )
 
     c_tab = page.get_by_role("tab", name="C")
     c_tab.click(position={"x": 8, "y": 15})
-    c_menu = c_tab.get_by_role("button", name="Actions for C")
+    c_menu = c_tab.get_by_role("button", name="Panel actions for C")
     c_menu.click()
-    expect(page.get_by_role("menuitem", name="Float panel")).to_be_visible()
+    expect(page.get_by_role("menuitem", name="Detach panel")).to_be_visible()
     expect(page.get_by_role("menuitem", name="Maximize panel")).to_have_count(0)
     page.keyboard.press("Escape")
     expect(page.get_by_role("menu")).to_have_count(0)
     expect(c_menu).to_be_focused()
+
+    c_menu.click()
+    page.get_by_role("menuitem", name="Panel settings").click()
+    expect(page.locator("#tab-control-event")).to_contain_text(
+        '"itemId": "settings"'
+    )
+    expect(page.locator("#tab-control-event")).to_contain_text('"panelId": "c"')
     b_tab.click(position={"x": 8, "y": 15})
 
     page.get_by_role("button", name="Lock layout (click again to unlock)").click()

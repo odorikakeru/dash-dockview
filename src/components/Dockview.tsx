@@ -71,6 +71,12 @@ interface Props {
     requestId?: string | number;
     message?: string;
   } | null;
+  /** Most recent custom tab-control selection. */
+  tabControlEvent?: {
+    panelId: string;
+    itemId: string;
+    sequence: number;
+  } | null;
   /** Lock panel and group movement. */
   locked?: boolean;
   /** Disable all drag-and-drop interactions. */
@@ -106,7 +112,29 @@ interface Props {
   tabControls?:
     | boolean
     | {
-        items?: Array<"maximize_restore" | "float_dock">;
+        menuLabel?: string;
+        items?: Array<
+          | "maximize_restore"
+          | "float_dock"
+          | {
+              action?: "maximize_restore" | "float_dock";
+              id?: string;
+              label?:
+                | string
+                | {
+                    default: string;
+                    alternate?: string;
+                  };
+              ariaLabel?:
+                | string
+                | {
+                    default: string;
+                    alternate?: string;
+                  };
+              disabled?: boolean;
+              separator?: boolean;
+            }
+        >;
       };
   /** Dash callback used to publish prop updates. */
   setProps?: (props: {
@@ -119,6 +147,7 @@ interface Props {
     };
     panelEvent?: Props["panelEvent"];
     panelActionResult?: Props["panelActionResult"];
+    tabControlEvent?: Props["tabControlEvent"];
   }) => void;
   /** Enable Dash persistence of the layout. */
   persistence?: boolean | string | number;

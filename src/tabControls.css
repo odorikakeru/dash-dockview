@@ -70,3 +70,9 @@
   opacity: 0.5;
   cursor: default;
 }
+
+.dv-tab-controls-menu-separator {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--dv-tab-divider-color, #ced4da);
+}
