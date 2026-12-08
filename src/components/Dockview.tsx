@@ -2,9 +2,11 @@ import React, { useLayoutEffect, useRef, useState } from "react";
 import { createDockview } from "dockview-react";
 import "dockview-react/dist/styles/dockview.css";
 import "../themes.css";
+import "../tabControls.css";
 import {
   HeaderPosition,
   PanelAction,
+  PanelState,
   Workspace,
   WorkspaceContext,
   WorkspaceOptions,
@@ -25,6 +27,8 @@ interface Props {
    * arrangement. `children` remain authoritative for which panels exist.
    */
   layout?: Record<string, unknown> | null;
+  /** State for every declared panel, including runtime-closed panels. */
+  panels?: PanelState[];
   /** Programmatically open, close, move, float, dock, maximize, restore, or activate a panel. */
   panel_action?: PanelAction | null;
   /** Active runtime panel ID. */
@@ -67,6 +71,12 @@ interface Props {
     requestId?: string | number;
     message?: string;
   } | null;
+  /** Most recent custom tab-control selection. */
+  tabControlEvent?: {
+    panelId: string;
+    itemId: string;
+    sequence: number;
+  } | null;
   /** Lock panel and group movement. */
   locked?: boolean;
   /** Disable all drag-and-drop interactions. */
@@ -98,9 +108,38 @@ interface Props {
   theme_overrides?: Record<string, string | number>;
   /** Visual treatment for panel tabs. */
   tab_variant?: "default" | "outline" | "pills";
+  /** Initial tab menu configuration. */
+  tabControls?:
+    | boolean
+    | {
+        menuLabel?: string;
+        items?: Array<
+          | "maximize_restore"
+          | "float_dock"
+          | {
+              action?: "maximize_restore" | "float_dock";
+              id?: string;
+              label?:
+                | string
+                | {
+                    default: string;
+                    alternate?: string;
+                  };
+              ariaLabel?:
+                | string
+                | {
+                    default: string;
+                    alternate?: string;
+                  };
+              disabled?: boolean;
+              separator?: boolean;
+            }
+        >;
+      };
   /** Dash callback used to publish prop updates. */
   setProps?: (props: {
     layout?: Record<string, unknown>;
+    panels?: PanelState[];
     activePanel?: string | null;
     panelClosed?: {
       panelId: string;
@@ -108,6 +147,7 @@ interface Props {
     };
     panelEvent?: Props["panelEvent"];
     panelActionResult?: Props["panelActionResult"];
+    tabControlEvent?: Props["tabControlEvent"];
   }) => void;
   /** Enable Dash persistence of the layout. */
   persistence?: boolean | string | number;
@@ -138,6 +178,7 @@ export default function Dockview({
   theme_preset,
   theme_overrides,
   tab_variant,
+  tabControls,
   setProps,
 }: Props) {
   const host = useRef<HTMLDivElement>(null);
@@ -151,6 +192,7 @@ export default function Dockview({
 
   useLayoutEffect(() => {
     if (!host.current) return;
+    workspace.setTabControls(tabControls);
     const options: WorkspaceOptions = {
       locked,
       disableDnd,
@@ -164,6 +206,8 @@ export default function Dockview({
     };
     const api = createDockview(host.current, {
       ...options,
+      createTabComponent: ({ id, name }) =>
+        workspace.createTabComponent(id, name),
       createComponent: ({ id: panelId }) => ({
         element: workspace.element(panelId),
         init: () => {},

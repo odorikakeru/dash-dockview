@@ -89,6 +89,25 @@ Keyword arguments:
 - minimumWidth (number; optional):
     Minimum allowed panel width.
 
+- panelId (string; optional):
+    Dockview runtime panel ID. Required when `id` is a
+    pattern-matching object.
+
+- panelState (boolean | number | string | dict | list; optional):
+    Current state of this declared panel.
+
+- setProps (optional):
+    Dash callback used to publish panel state.
+
+- tabControls (dict; optional):
+    Initial tab menu configuration.
+
+    `tabControls` is a boolean | dict with keys:
+
+    - menuLabel (string; optional)
+
+    - items (boolean | number | string | dict | list; optional)
+
 - title (string; required):
     Text displayed on the panel tab."""
     _children_props: typing.List[str] = []
@@ -115,11 +134,20 @@ Keyword arguments:
         }
     )
 
+    TabControls = TypedDict(
+        "TabControls",
+            {
+            "menuLabel": NotRequired[typing.Union[str]],
+            "items": NotRequired[typing.Any]
+        }
+    )
+
 
     def __init__(
         self,
         children: typing.Optional[ComponentType] = None,
         id: typing.Optional[typing.Union[str, dict]] = None,
+        panelId: typing.Optional[typing.Union[str]] = None,
         title: typing.Optional[str] = None,
         initialPosition: typing.Optional[typing.Any] = None,
         floating: typing.Optional[typing.Union[bool, "Floating"]] = None,
@@ -133,11 +161,13 @@ Keyword arguments:
         contentId: typing.Optional[typing.Union[str]] = None,
         contentClassName: typing.Optional[typing.Union[str]] = None,
         contentStyle: typing.Optional[typing.Any] = None,
+        tabControls: typing.Optional[typing.Union[bool, "TabControls"]] = None,
+        panelState: typing.Optional[typing.Any] = None,
         **kwargs
     ):
-        self._prop_names = ['children', 'id', 'contentClassName', 'contentId', 'contentStyle', 'floating', 'inactive', 'initialHeight', 'initialPosition', 'initialWidth', 'maximumHeight', 'maximumWidth', 'minimumHeight', 'minimumWidth', 'title']
+        self._prop_names = ['children', 'id', 'contentClassName', 'contentId', 'contentStyle', 'floating', 'inactive', 'initialHeight', 'initialPosition', 'initialWidth', 'maximumHeight', 'maximumWidth', 'minimumHeight', 'minimumWidth', 'panelId', 'panelState', 'setProps', 'tabControls', 'title']
         self._valid_wildcard_attributes =            []
-        self.available_properties = ['children', 'id', 'contentClassName', 'contentId', 'contentStyle', 'floating', 'inactive', 'initialHeight', 'initialPosition', 'initialWidth', 'maximumHeight', 'maximumWidth', 'minimumHeight', 'minimumWidth', 'title']
+        self.available_properties = ['children', 'id', 'contentClassName', 'contentId', 'contentStyle', 'floating', 'inactive', 'initialHeight', 'initialPosition', 'initialWidth', 'maximumHeight', 'maximumWidth', 'minimumHeight', 'minimumWidth', 'panelId', 'panelState', 'setProps', 'tabControls', 'title']
         self.available_wildcard_properties =            []
         _explicit_args = kwargs.pop('_explicit_args')
         _locals = locals()

@@ -4,6 +4,13 @@ import type {
   IDockviewPanel,
   SerializedDockview,
 } from "dockview-react";
+import {
+  createTabControlsRenderer,
+  resolveTabControls,
+  TabControlAction,
+  TabControlState,
+  TabControls,
+} from "./_tabControls";
 
 export type PanelDirection = "within" | "left" | "right" | "above" | "below";
 export type HeaderPosition = "top" | "bottom" | "left" | "right";
@@ -49,6 +56,8 @@ export interface PanelEntry extends PanelEntryOptions {
   id: string;
   title: string;
   element: HTMLElement;
+  publishState?: (state: PanelState) => void;
+  tabControls?: TabControls;
 }
 
 export type PanelEventKind =
@@ -78,8 +87,28 @@ export interface PanelActionResult {
   message?: string;
 }
 
+export interface TabControlEvent {
+  panelId: string;
+  itemId: string;
+  sequence: number;
+}
+
+export interface PanelState {
+  panelId: string;
+  title: string;
+  declared: true;
+  mounted: true;
+  open: boolean;
+  active: boolean;
+  location: "grid" | "floating" | "edge" | "popout" | "closed";
+  groupId: string | null;
+  maximized: boolean;
+  edge: "left" | "right" | "top" | "bottom" | null;
+}
+
 export interface WorkspaceUpdate {
   layout?: Record<string, unknown>;
+  panels?: PanelState[];
   activePanel?: string | null;
   panelClosed?: {
     panelId: string;
@@ -87,6 +116,7 @@ export interface WorkspaceUpdate {
   };
   panelEvent?: PanelEvent;
   panelActionResult?: PanelActionResult;
+  tabControlEvent?: TabControlEvent;
 }
 
 interface PanelActionBase {
@@ -188,6 +218,32 @@ export class Workspace {
     string,
     "grid" | "floating" | "edge" | "popout"
   >();
+  private statesSerialized: string | undefined;
+  private panelStatesSerialized = new Map<string, string>();
+  private tabControls: TabControls | undefined;
+  private userActionDepth = 0;
+  private tabControlSequence = 0;
+
+  setTabControls(tabControls: TabControls | undefined): void {
+    this.tabControls = tabControls;
+  }
+
+  createTabComponent(
+    id: string,
+    name: string,
+  ): ReturnType<typeof createTabControlsRenderer> | undefined {
+    if (name !== "dash-tab-controls") return undefined;
+    const entry = this.panels.get(id);
+    const configuration = entry
+      ? resolveTabControls(entry.tabControls, this.tabControls)
+      : undefined;
+    if (!configuration) return undefined;
+    return createTabControlsRenderer(entry?.title ?? id, configuration, {
+      state: () => this.tabControlState(id),
+      run: (item) => this.runTabControl(id, item),
+      custom: (itemId) => this.publishTabControlEvent(id, itemId),
+    });
+  }
 
   attach(api: DockviewApi, host: HTMLElement, publish: PublishUpdate): void {
     this.api = api;
@@ -195,6 +251,8 @@ export class Workspace {
     this.synced = undefined;
     this.dirty = false;
     this.pointerDown = false;
+    this.statesSerialized = undefined;
+    this.panelStatesSerialized.clear();
 
     const win = host.ownerDocument.defaultView ?? window;
     const press = () => {
@@ -219,16 +277,18 @@ export class Workspace {
           this.publishPanelEvent(
             "activate",
             panel.id,
-            origin,
+            this.eventOrigin(panel.id, origin),
             this.commandRequestByPanel.get(panel.id),
           );
         }
+        this.publishStates();
       },
     );
+    const panelAdd = api.onDidAddPanel(() => {
+      queueMicrotask(() => this.publishStates());
+    });
     const panelRemove = api.onDidRemovePanel((panel) => {
-      const origin = this.commandActionByPanel.has(panel.id)
-        ? "api"
-        : (this.mutationOrigin ?? "api");
+      const origin = this.eventOrigin(panel.id);
       const requestId = this.commandRequestByPanel.get(panel.id);
       queueMicrotask(() => {
         const stillOpen = Boolean(api.getPanel(panel.id));
@@ -246,6 +306,7 @@ export class Workspace {
         }
         if (!stillOpen) this.panelLocations.delete(panel.id);
         this.commandActionByPanel.delete(panel.id);
+        this.publishStates();
       });
     });
     const panelMove = api.onDidMovePanel((event) => {
@@ -265,11 +326,10 @@ export class Workspace {
       this.publishPanelEvent(
         kind,
         event.panel.id,
-        this.commandActionByPanel.has(event.panel.id)
-          ? "api"
-          : (this.mutationOrigin ?? "api"),
+        this.eventOrigin(event.panel.id),
         this.commandRequestByPanel.get(event.panel.id),
       );
+      this.publishStates();
     });
     const mutationStart = api.onWillMutateLayout(({ origin }) => {
       this.mutationOrigin = origin;
@@ -282,14 +342,12 @@ export class Workspace {
         this.publishPanelEvent(
           isMaximized ? "maximize" : "restore",
           group.activePanel?.id ?? "",
-          group.activePanel &&
-            this.commandActionByPanel.has(group.activePanel.id)
-            ? "api"
-            : (this.mutationOrigin ?? "api"),
+          this.eventOrigin(group.activePanel?.id ?? ""),
           group.activePanel
             ? this.commandRequestByPanel.get(group.activePanel.id)
             : undefined,
         );
+        this.publishStates();
       },
     );
 
@@ -299,6 +357,7 @@ export class Workspace {
       () => win.removeEventListener("pointercancel", release, true),
       () => layoutChange.dispose(),
       () => activePanelChange.dispose(),
+      () => panelAdd.dispose(),
       () => panelRemove.dispose(),
       () => panelMove.dispose(),
       () => mutationStart.dispose(),
@@ -310,6 +369,7 @@ export class Workspace {
     for (const panel of api.panels) {
       this.panelLocations.set(panel.id, panel.api.location.type);
     }
+    this.publishStates();
   }
 
   detach(): void {
@@ -321,6 +381,7 @@ export class Workspace {
     this.commandRequestByPanel.clear();
     this.commandActionByPanel.clear();
     this.panelLocations.clear();
+    this.panelStatesSerialized.clear();
   }
 
   updateOptions(options: WorkspaceOptions): void {
@@ -360,6 +421,7 @@ export class Workspace {
     for (const panel of api.panels) {
       this.panelLocations.set(panel.id, panel.api.location.type);
     }
+    this.publishStates();
   }
 
   // Publishing waits for the pointer to be released so a sash drag produces
@@ -575,11 +637,14 @@ export class Workspace {
     }
     this.panels.set(panel.id, panel);
     this.add(panel);
+    this.publishStates();
     return () => {
       this.panels.delete(panel.id);
       this.panelLocations.delete(panel.id);
+      this.panelStatesSerialized.delete(panel.id);
       const existing = this.api?.getPanel(panel.id);
       if (existing) this.api?.removePanel(existing);
+      this.publishStates();
     };
   }
 
@@ -596,12 +661,15 @@ export class Workspace {
         maximumHeight: options.maximumHeight,
       });
     }
+    this.publishStates();
   }
 
   setTitle(id: string, title: string): void {
     const panel = this.panels.get(id);
-    if (panel) panel.title = title;
+    if (!panel) return;
+    panel.title = title;
     this.api?.getPanel(id)?.api.setTitle(title);
+    this.publishStates();
   }
 
   element(id: string): HTMLElement {
@@ -619,10 +687,12 @@ export class Workspace {
     const position = overrides.initialPosition ?? panel.initialPosition;
     const floating = overrides.floating ?? (position ? false : panel.floating);
     const inactive = overrides.inactive ?? panel.inactive;
+    const tabControls = resolveTabControls(panel.tabControls, this.tabControls);
     const base = {
       id: panel.id,
       title: panel.title,
       component: "dash",
+      tabComponent: tabControls ? "dash-tab-controls" : undefined,
       renderer: "always" as const,
       inactive,
       initialWidth: panel.initialWidth,
@@ -667,6 +737,87 @@ export class Workspace {
   private rememberPanel(panel: IDockviewPanel): IDockviewPanel {
     this.panelLocations.set(panel.id, panel.api.location.type);
     return panel;
+  }
+
+  private stateFor(entry: PanelEntry): PanelState {
+    const panel = this.api?.getPanel(entry.id);
+    const panelLocation = panel?.api.location;
+    const location = panel ? (panelLocation?.type ?? "grid") : "closed";
+    return {
+      panelId: entry.id,
+      title: entry.title,
+      declared: true,
+      mounted: true,
+      open: panel !== undefined,
+      active: this.api?.activePanel?.id === entry.id,
+      location,
+      groupId: panel?.group.id ?? null,
+      maximized: panel?.api.isMaximized() ?? false,
+      edge: panelLocation?.type === "edge" ? panelLocation.position : null,
+    };
+  }
+
+  private publishStates(): void {
+    const states = Array.from(this.panels.values(), (entry) =>
+      this.stateFor(entry),
+    );
+    for (const state of states) {
+      const serialized = JSON.stringify(state);
+      if (serialized === this.panelStatesSerialized.get(state.panelId))
+        continue;
+      this.panelStatesSerialized.set(state.panelId, serialized);
+      this.panels.get(state.panelId)?.publishState?.(state);
+    }
+    const serialized = JSON.stringify(states);
+    if (serialized === this.statesSerialized) return;
+    this.statesSerialized = serialized;
+    this.publish?.({ panels: states });
+  }
+
+  private eventOrigin(
+    panelId: string,
+    fallback?: PanelEventOrigin,
+  ): PanelEventOrigin {
+    if (this.userActionDepth > 0) return "user";
+    return this.commandActionByPanel.has(panelId)
+      ? "api"
+      : (fallback ?? this.mutationOrigin ?? "api");
+  }
+
+  private tabControlState(panelId: string): TabControlState {
+    const panel = this.api?.getPanel(panelId);
+    return {
+      maximized: panel?.api.isMaximized() ?? false,
+      location: panel?.api.location.type ?? "closed",
+    };
+  }
+
+  private runTabControl(panelId: string, item: TabControlAction): void {
+    const state = this.tabControlState(panelId);
+    const action =
+      item === "maximize_restore"
+        ? state.maximized
+          ? "restore"
+          : "maximize"
+        : state.location === "floating"
+          ? "dock"
+          : "float";
+    this.userActionDepth += 1;
+    try {
+      this.applyPanelAction({ action, panelId });
+    } finally {
+      this.userActionDepth -= 1;
+    }
+  }
+
+  private publishTabControlEvent(panelId: string, itemId: string): void {
+    this.publish?.({
+      tabControlEvent: {
+        panelId,
+        itemId,
+        sequence: ++this.tabControlSequence,
+      },
+    });
   }
 
   private addDeferred(panel: PanelEntry): void {

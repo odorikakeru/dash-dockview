@@ -42,6 +42,8 @@ app.layout = html.Div(
         html.Pre(id="action-result"),
         html.Strong("Most recent panel event"),
         html.Pre(id="panel-event"),
+        html.Strong("Most recent custom tab-control event"),
+        html.Pre(id="tab-control-event"),
         ddv.Dockview(
             [
                 ddv.DockviewPanel(
@@ -58,9 +60,35 @@ app.layout = html.Div(
                     title="A",
                     initialWidth=240,
                     maximumWidth=500,
+                    tabControls=False,
+                ),
+                ddv.DockviewPanel(
+                    html.Div("Panel C"),
+                    id="c",
+                    title="C",
+                    initialPosition={"referencePanel": "a", "direction": "within"},
+                    inactive=True,
+                    tabControls={
+                        "menuLabel": "Panel actions for {title}",
+                        "items": [
+                            {
+                                "action": "float_dock",
+                                "label": {
+                                    "default": "Detach panel",
+                                    "alternate": "Re-dock panel",
+                                },
+                            },
+                            {"separator": True},
+                            {
+                                "id": "settings",
+                                "label": "Panel settings",
+                            },
+                        ],
+                    },
                 ),
             ],
             id="workspace",
+            tabControls=True,
             defaultHeaderPosition="top",
             closeEmptyGroups=True,
             style={"height": "400px"},
@@ -135,6 +163,14 @@ def show_action_result(result):
 
 @callback(Output("panel-event", "children"), Input("workspace", "panelEvent"))
 def show_panel_event(event):
+    return json.dumps(event, sort_keys=True)
+
+
+@callback(
+    Output("tab-control-event", "children"),
+    Input("workspace", "tabControlEvent"),
+)
+def show_tab_control_event(event):
     return json.dumps(event, sort_keys=True)
 
 

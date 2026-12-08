@@ -276,6 +276,34 @@ def test_callback_panel_controls_and_semantic_events(open_app):
     a = page.get_by_role("tab", name="A").bounding_box()
     b = page.get_by_role("tab", name="B").bounding_box()
     assert a and b and b["x"] > a["x"]
+    expect(page.get_by_role("button", name="Actions for A")).to_have_count(0)
+    b_tab = page.get_by_role("tab", name="B")
+    expect(b_tab.get_by_role("button", name="Actions for B")).to_have_count(1)
+    assert b_tab.locator(".dv-default-tab > *").evaluate_all(
+        """nodes => nodes.findIndex(node =>
+            node.classList.contains("dv-tab-controls-button")
+        ) < nodes.findIndex(node =>
+            node.classList.contains("dv-default-tab-action")
+        )"""
+    )
+
+    c_tab = page.get_by_role("tab", name="C")
+    c_tab.click(position={"x": 8, "y": 15})
+    c_menu = c_tab.get_by_role("button", name="Panel actions for C")
+    c_menu.click()
+    expect(page.get_by_role("menuitem", name="Detach panel")).to_be_visible()
+    expect(page.get_by_role("menuitem", name="Maximize panel")).to_have_count(0)
+    page.keyboard.press("Escape")
+    expect(page.get_by_role("menu")).to_have_count(0)
+    expect(c_menu).to_be_focused()
+
+    c_menu.click()
+    page.get_by_role("menuitem", name="Panel settings").click()
+    expect(page.locator("#tab-control-event")).to_contain_text(
+        '"itemId": "settings"'
+    )
+    expect(page.locator("#tab-control-event")).to_contain_text('"panelId": "c"')
+    b_tab.click(position={"x": 8, "y": 15})
 
     page.get_by_role("button", name="Lock layout (click again to unlock)").click()
     expect(page.locator("#lock-state")).to_have_text("Layout lock: on")
@@ -312,4 +340,89 @@ def test_callback_panel_controls_and_semantic_events(open_app):
     expect(page.locator("#action-result")).to_contain_text(
         '"reference panel \\"missing\\" is not open"'
     )
+
+    b_tab.get_by_role("button", name="Actions for B").click()
+    page.get_by_role("menuitem", name="Maximize panel").click()
+    expect(page.locator("#panel-event")).to_contain_text('"kind": "maximize"')
+    expect(page.locator("#panel-event")).to_contain_text('"origin": "user"')
+
+    b_tab.get_by_role("button", name="Actions for B").click()
+    page.get_by_role("menuitem", name="Restore panel").click()
+    expect(page.locator("#panel-event")).to_contain_text('"kind": "restore"')
+    expect(page.locator("#panel-event")).to_contain_text('"origin": "user"')
+
+    b_tab.get_by_role("button", name="Actions for B").click()
+    page.get_by_role("menuitem", name="Float panel").click()
+    expect(page.locator(".dv-resize-container")).to_have_count(1)
+    expect(page.locator("#panel-event")).to_contain_text('"kind": "float"')
+    expect(page.locator("#panel-event")).to_contain_text('"origin": "user"')
+
+    page.get_by_role("tab", name="B").get_by_role(
+        "button", name="Actions for B"
+    ).click()
+    page.get_by_role("menuitem", name="Dock panel").click()
+    expect(page.locator(".dv-resize-container")).to_have_count(0)
+    expect(page.locator("#panel-event")).to_contain_text('"kind": "dock"')
+    expect(page.locator("#panel-event")).to_contain_text('"origin": "user"')
+
+    b_tab.get_by_role("button", name="Actions for B").click()
+    page.get_by_role("heading", name="Callback panel controls").click()
+    expect(page.get_by_role("menu")).to_have_count(0)
+
+    b_tab.get_by_role("button", name="Actions for B").click()
+    page.keyboard.press("Tab")
+    expect(page.get_by_role("menu")).to_have_count(0)
+    assert not errors
+
+
+def test_panel_state_registry_and_pattern_callbacks(open_app):
+    page, errors = open_app("panel_state.py")
+
+    def workspace_states():
+        return {
+            state["panelId"]: state
+            for state in json.loads(page.locator("#workspace-state").inner_text())
+        }
+
+    expect(page.locator("#workspace-state")).to_contain_text('"open": true')
+    states = workspace_states()
+    assert set(states) == {"a", "b"}
+    assert all(state["declared"] and state["mounted"] for state in states.values())
+
+    page.get_by_role("tab", name="A").click(position={"x": 8, "y": 15})
+    expect(page.get_by_text("a: open=True active=True", exact=True)).to_be_visible()
+    expect(page.locator("#all-panel-state")).to_contain_text('"panelId": "a"')
+    page.evaluate(
+        "window.originalPanelAContent = document.querySelector('#panel-a-content')"
+    )
+
+    page.locator("#close-a").click()
+    expect(page.get_by_role("tab", name="A")).to_have_count(0)
+    expect(page.locator("#workspace-state")).to_contain_text('"open": false')
+    assert workspace_states()["a"]["location"] == "closed"
+    assert workspace_states()["a"]["mounted"] is True
+
+    page.locator("#open-a").click()
+    expect(page.get_by_role("tab", name="A")).to_be_visible()
+    page.wait_for_function(
+        """() => JSON.parse(
+            document.querySelector("#workspace-state").textContent
+        ).find(state => state.panelId === "a").open"""
+    )
+    assert workspace_states()["a"]["open"] is True
+    assert page.evaluate(
+        "window.originalPanelAContent === document.querySelector('#panel-a-content')"
+    )
+
+    page.get_by_role("button", name="Remove B declaration").click()
+    expect(page.get_by_role("tab", name="B")).to_have_count(0)
+    expect(page.locator("#b-declaration-state")).to_have_text(
+        "B declaration removed"
+    )
+    page.wait_for_function(
+        """() => JSON.parse(
+            document.querySelector("#workspace-state").textContent
+        ).length === 1"""
+    )
+    assert set(workspace_states()) == {"a"}
     assert not errors

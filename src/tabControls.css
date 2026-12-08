@@ -1,0 +1,78 @@
+.dv-tab-controls-button {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  margin-left: 2px;
+  border: none;
+  border-radius: var(--dv-dropdown-border-radius, 3px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+  visibility: hidden;
+}
+
+.dv-tab-controls-button:hover,
+.dv-tab-controls-button:focus-visible {
+  background-color: var(
+    --dv-icon-hover-background-color,
+    rgba(90, 93, 94, 0.31)
+  );
+  outline: none;
+}
+
+.dv-tab.dv-active-tab .dv-tab-controls-button,
+.dv-tab.dv-inactive-tab:hover .dv-tab-controls-button,
+.dv-tab-controls-button:focus-visible {
+  visibility: visible;
+}
+
+.dv-tab-controls-menu {
+  position: fixed;
+  z-index: 10000;
+  min-width: 150px;
+  padding: 4px;
+  border: 1px solid var(--dv-tab-divider-color, #ced4da);
+  border-radius: var(--dv-dropdown-border-radius, 4px);
+  background: var(--dv-group-view-background-color, #ffffff);
+  color: var(--dv-activegroup-visiblepanel-tab-color, #000000);
+  box-shadow: var(--dv-floating-box-shadow, 0 4px 16px rgba(0, 0, 0, 0.15));
+  font:
+    14px system-ui,
+    sans-serif;
+}
+
+.dv-tab-controls-menu-item {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  border-radius: var(--dv-dropdown-border-radius, 3px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dv-tab-controls-menu-item:hover:not(:disabled),
+.dv-tab-controls-menu-item:focus-visible {
+  background: var(--dv-icon-hover-background-color, #f1f3f5);
+  outline: none;
+}
+
+.dv-tab-controls-menu-item:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.dv-tab-controls-menu-separator {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--dv-tab-divider-color, #ced4da);
+}
