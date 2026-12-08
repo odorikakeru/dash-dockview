@@ -123,20 +123,112 @@ and explicit removal can remount children; only Dockview positioning and
 normal child prop updates are intended to preserve them. Keep each declared
 panel ID stable.
 
-`panel_action` accepts a fresh dictionary:
+`panel_action` accepts a fresh dictionary. Supported actions are `open`,
+`close`, `activate`, `move`, `maximize`, `restore`, `float`, and `dock`:
 
 ```python
 {
-    "action": "close",       # "open", "close", or "activate"
+    "action": "move",
     "panelId": "controls",
-    "requestId": "close-1",  # change for each programmatic request
+    "requestId": "move-controls-1",  # change for each programmatic request
+    "position": {
+        "referencePanel": "results",
+        "direction": "left",  # within, left, right, above, or below
+        "index": 0,           # optional tab index when direction is within
+    },
 }
 ```
 
-`panelClosed` is `{panelId, sequence}` and `activePanel` is the current
-runtime panel ID (or `None`). Removing a Dockview runtime tab and removing its
-Dash declaration are deliberately separate operations, so a callback may
-first close an overlay and then update `children`.
+For an `open`, `position` is applied only when the declaration is currently
+closed. If no reference panel is needed, pass an edge direction such as
+`{"direction": "right"}`. To open into a floating group, use either
+`"floating": True` or a dictionary with `x`, `y`, `width`, `height`,
+`position` (`top`/`bottom` plus `left`/`right`), and `dragHandle`.
+
+`float` accepts the same floating dictionary. `dock` accepts the same
+`position` shape as `move`; omit the reference to create a group at the right
+edge or specify another edge direction. `maximize` and `restore` operate on
+the containing grid group. A floating panel must be docked before it can be
+maximized. Popout groups are intentionally not exposed.
+
+Every action publishes `panelActionResult`:
+
+```python
+{
+    "action": "move",
+    "panelId": "controls",
+    "requestId": "move-controls-1",
+    "status": "success",  # success, ignored, or error
+    "sequence": 1,
+    "message": None,
+}
+```
+
+`panelEvent` reports semantic runtime changes as Dash values:
+
+```python
+{
+    "kind": "float",      # open, close, activate, move, maximize, restore,
+                          # float, or dock
+    "panelId": "controls",
+    "origin": "user",     # user or api
+    "sequence": 2,
+    "requestId": "float-controls-1",  # present for correlated API actions
+}
+```
+
+`panelClosed` remains as the backward-compatible close-specific prop and is
+`{panelId, sequence}`. `activePanel` is the current runtime panel ID (or
+`None`). Removing a Dockview runtime tab and removing its Dash declaration are
+deliberately separate operations, so a callback may first close an overlay and
+then update `children`.
+
+Panel declarations can provide placement and constraints for their initial
+runtime creation:
+
+```python
+ddv.DockviewPanel(
+    ...,
+    id="controls",
+    title="Controls",
+    initialPosition={"referencePanel": "results", "direction": "left"},
+    initialWidth=320,
+    minimumWidth=240,
+    maximumWidth=600,
+)
+```
+
+`initialPosition`, initial/floating placement, and initial dimensions apply
+when a panel is created or reopened. Size constraints also update on an open
+panel. If a referenced panel is not yet declared or open, the wrapper retries
+after the current React/Dash update and falls back to Dockview's default
+position rather than hiding the panel.
+
+## Workspace behavior options
+
+The workspace exposes commonly useful Dockview policy options as normal Dash
+props:
+
+```python
+ddv.Dockview(
+    ...,
+    locked=False,
+    disableDnd=False,
+    defaultHeaderPosition="top",  # top, bottom, left, or right
+    singleTabMode="fullwidth",    # fullwidth or default
+    disableFloatingGroups=False,
+    floatingGroupBounds="boundedWithinViewport",
+    floatingGroupDragHandle="titlebar",  # titlebar or tabbar
+    closeEmptyGroups=True,
+    noPanelsOverlay="watermark",  # watermark or emptyGroup
+)
+```
+
+These options are passed when Dockview is created and updated with
+`api.updateOptions(...)` when their Dash props change. `locked` and
+`disableDnd` are different controls: locking prevents interactive
+drop/movement operations while retaining the programmatic API, and
+`disableDnd` disables Dockview drag and drop more broadly.
 
 ## Layout state
 

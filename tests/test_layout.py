@@ -268,3 +268,48 @@ def test_dash_persistence_restores_layout(open_app):
     page.get_by_role("button", name="Count").click()
     expect(page.locator("#count")).to_have_text("1")
     assert not errors
+
+
+def test_callback_panel_controls_and_semantic_events(open_app):
+    page, errors = open_app("panel_controls.py")
+    expect(page.locator(".dv-groupview")).to_have_count(2)
+    a = page.get_by_role("tab", name="A").bounding_box()
+    b = page.get_by_role("tab", name="B").bounding_box()
+    assert a and b and b["x"] > a["x"]
+
+    page.get_by_role("button", name="Lock layout (click again to unlock)").click()
+    expect(page.locator("#lock-state")).to_have_text("Layout lock: on")
+    page.get_by_role("tab", name="B").drag_to(page.get_by_role("tab", name="A"))
+    expect(page.locator(".dv-groupview")).to_have_count(2)
+
+    page.get_by_role("button", name="Move B into A").click()
+    expect(page.locator(".dv-groupview")).to_have_count(1)
+    expect(page.locator("#action-result")).to_contain_text('"action": "move"')
+    expect(page.locator("#action-result")).to_contain_text('"status": "success"')
+    expect(page.locator("#panel-event")).to_contain_text('"kind": "move"')
+
+    page.get_by_role("button", name="Float B").click()
+    expect(page.locator(".dv-resize-container")).to_have_count(1)
+    expect(page.locator("#panel-event")).to_contain_text('"kind": "float"')
+    floating = page.locator(".dv-resize-container").bounding_box()
+    assert floating and floating["width"] >= 350 and floating["height"] >= 210
+
+    page.get_by_role("button", name="Dock B").click()
+    expect(page.locator(".dv-resize-container")).to_have_count(0)
+    expect(page.locator(".dv-groupview")).to_have_count(2)
+    expect(page.locator("#panel-event")).to_contain_text('"kind": "dock"')
+
+    page.get_by_role("button", name="Maximize B").click()
+    expect(page.locator("#action-result")).to_contain_text('"action": "maximize"')
+    expect(page.locator("#panel-event")).to_contain_text('"kind": "maximize"')
+
+    page.get_by_role("button", name="Restore B").click()
+    expect(page.locator("#action-result")).to_contain_text('"action": "restore"')
+    expect(page.locator("#panel-event")).to_contain_text('"kind": "restore"')
+
+    page.get_by_role("button", name="Test invalid move (expect error)").click()
+    expect(page.locator("#action-result")).to_contain_text('"status": "error"')
+    expect(page.locator("#action-result")).to_contain_text(
+        '"reference panel \\"missing\\" is not open"'
+    )
+    assert not errors

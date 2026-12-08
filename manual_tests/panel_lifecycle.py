@@ -24,6 +24,8 @@ app.layout = html.Div(
         html.Div(id="closed-panel"),
         html.Div(id="closed-sequence"),
         html.Div(id="active-panel"),
+        html.Div(id="panel-event-kind"),
+        html.Div(id="panel-event-origin"),
         ddv.Dockview(
             [
                 ddv.DockviewPanel(
@@ -85,6 +87,17 @@ def report_closed_sequence(panel_closed):
 @callback(Output("active-panel", "children"), Input("workspace", "activePanel"))
 def report_active(active_panel):
     return active_panel or ""
+
+
+@callback(
+    Output("panel-event-kind", "children"),
+    Output("panel-event-origin", "children"),
+    Input("workspace", "panelEvent"),
+)
+def report_panel_event(panel_event):
+    if panel_event is None:
+        return "", ""
+    return panel_event["kind"], panel_event["origin"]
 
 
 if __name__ == "__main__":

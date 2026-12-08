@@ -2,7 +2,13 @@ import React, { useLayoutEffect, useRef, useState } from "react";
 import { createDockview } from "dockview-react";
 import "dockview-react/dist/styles/dockview.css";
 import "../themes.css";
-import { PanelAction, Workspace, WorkspaceContext } from "../_workspace";
+import {
+  HeaderPosition,
+  PanelAction,
+  Workspace,
+  WorkspaceContext,
+  WorkspaceOptions,
+} from "../_workspace";
 
 interface Props {
   /** Dash component ID. */
@@ -19,7 +25,7 @@ interface Props {
    * arrangement. `children` remain authoritative for which panels exist.
    */
   layout?: Record<string, unknown> | null;
-  /** Open, close, or activate a declared panel. */
+  /** Programmatically open, close, move, float, dock, maximize, restore, or activate a panel. */
   panel_action?: PanelAction | null;
   /** Active runtime panel ID. */
   activePanel?: string | null;
@@ -28,6 +34,62 @@ interface Props {
     panelId: string;
     sequence: number;
   } | null;
+  /** Most recent semantic panel lifecycle or movement event. */
+  panelEvent?: {
+    kind:
+      | "open"
+      | "close"
+      | "activate"
+      | "move"
+      | "maximize"
+      | "restore"
+      | "float"
+      | "dock";
+    panelId: string;
+    origin: "user" | "api";
+    sequence: number;
+    requestId?: string | number;
+  } | null;
+  /** Result of the most recent programmatic panel action. */
+  panelActionResult?: {
+    action:
+      | "open"
+      | "close"
+      | "activate"
+      | "move"
+      | "maximize"
+      | "restore"
+      | "float"
+      | "dock";
+    panelId: string;
+    status: "success" | "ignored" | "error";
+    sequence: number;
+    requestId?: string | number;
+    message?: string;
+  } | null;
+  /** Lock panel and group movement. */
+  locked?: boolean;
+  /** Disable all drag-and-drop interactions. */
+  disableDnd?: boolean;
+  /** Default position of group tab headers. */
+  defaultHeaderPosition?: HeaderPosition;
+  /** Width behavior of the tab in single-tab groups. */
+  singleTabMode?: "fullwidth" | "default";
+  /** Disable floating groups. */
+  disableFloatingGroups?: boolean;
+  /** Bounds applied while moving or resizing floating groups. */
+  floatingGroupBounds?:
+    | "boundedWithinViewport"
+    | {
+        minimumHeightWithinViewport?: number;
+        minimumWidthWithinViewport?: number;
+      };
+  /** Handle used to drag floating groups. */
+  floatingGroupDragHandle?: "titlebar" | "tabbar";
+  /** Remove groups after their last panel closes. */
+  closeEmptyGroups?: boolean;
+  /** Empty workspace treatment. */
+  noPanelsOverlay?: "emptyGroup" | "watermark";
   /** CSS variables applied to the workspace. */
   theme?: Record<string, string | number>;
   /** Optional built-in theme adapter. */
@@ -44,6 +106,8 @@ interface Props {
       panelId: string;
       sequence: number;
     };
+    panelEvent?: Props["panelEvent"];
+    panelActionResult?: Props["panelActionResult"];
   }) => void;
   /** Enable Dash persistence of the layout. */
   persistence?: boolean | string | number;
@@ -61,6 +125,15 @@ export default function Dockview({
   className,
   layout,
   panel_action,
+  locked,
+  disableDnd,
+  defaultHeaderPosition,
+  singleTabMode,
+  disableFloatingGroups,
+  floatingGroupBounds,
+  floatingGroupDragHandle,
+  closeEmptyGroups,
+  noPanelsOverlay,
   theme,
   theme_preset,
   theme_overrides,
@@ -78,7 +151,19 @@ export default function Dockview({
 
   useLayoutEffect(() => {
     if (!host.current) return;
+    const options: WorkspaceOptions = {
+      locked,
+      disableDnd,
+      defaultHeaderPosition,
+      singleTabMode,
+      disableFloatingGroups,
+      floatingGroupBounds,
+      floatingGroupDragHandle,
+      closeEmptyGroups,
+      noPanelsOverlay,
+    };
     const api = createDockview(host.current, {
+      ...options,
       createComponent: ({ id: panelId }) => ({
         element: workspace.element(panelId),
         init: () => {},
@@ -92,6 +177,31 @@ export default function Dockview({
       api.dispose();
     };
   }, [workspace]);
+
+  useLayoutEffect(() => {
+    workspace.updateOptions({
+      locked,
+      disableDnd,
+      defaultHeaderPosition,
+      singleTabMode,
+      disableFloatingGroups,
+      floatingGroupBounds,
+      floatingGroupDragHandle,
+      closeEmptyGroups,
+      noPanelsOverlay,
+    });
+  }, [
+    workspace,
+    locked,
+    disableDnd,
+    defaultHeaderPosition,
+    singleTabMode,
+    disableFloatingGroups,
+    floatingGroupBounds,
+    floatingGroupDragHandle,
+    closeEmptyGroups,
+    noPanelsOverlay,
+  ]);
 
   useLayoutEffect(() => {
     workspace.setLayout(layout);
