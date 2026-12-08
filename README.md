@@ -183,6 +183,74 @@ Every action publishes `panelActionResult`:
 deliberately separate operations, so a callback may first close an overlay and
 then update `children`.
 
+## Panel state registry
+
+`Dockview.panels` is a snapshot of every declared `DockviewPanel`, including
+runtime-closed panels:
+
+```python
+[
+    {
+        "panelId": "controls",
+        "title": "Controls",
+        "declared": True,
+        "mounted": True,
+        "open": True,
+        "active": False,
+        "location": "grid",  # grid, floating, edge, popout, or closed
+        "groupId": "1",
+        "maximized": False,
+        "edge": None,
+    }
+]
+```
+
+Use this prop with `Input("workspace", "panels")` or
+`State("workspace", "panels")` when a callback needs the complete workspace
+inventory. A runtime close does not remove the panel from this list: it changes
+`open` to `False` and `location` to `"closed"`. Removing the declaration from
+`children` removes the entry. `layout` remains the geometry/arrangement value;
+`panels` is the lifecycle and identity registry.
+
+Each `DockviewPanel` also publishes the same value as `panelState`. Existing
+string IDs remain unchanged:
+
+```python
+ddv.DockviewPanel(..., id="controls", title="Controls")
+```
+
+To use Dash pattern-matching IDs, keep the Dockview runtime ID separate:
+
+```python
+ddv.DockviewPanel(
+    ...,
+    id={"type": "dock-panel", "index": "controls"},
+    panelId="controls",
+    title="Controls",
+)
+```
+
+This supports per-panel `MATCH` callbacks and `ALL` state lists:
+
+```python
+@callback(
+    Output("all-panel-state", "children"),
+    Input({"type": "dock-panel", "index": ALL}, "panelState"),
+)
+def show_all_states(states):
+    return str(states)
+```
+
+A dictionary `id` requires `panelId`; a string `id` supplies the runtime
+`panelId` automatically. Runtime panel IDs remain the values used by
+`panel_action`, `layout`, and panel events.
+
+`mounted=True` is deliberate for a declared but closed panel: React continues
+to own its stable portal host so uncontrolled input and component state can
+survive close/reopen. Applications that need to reclaim that memory should
+remove the panel declaration from `children`; merely closing the runtime tab
+does not do so.
+
 Panel declarations can provide placement and constraints for their initial
 runtime creation:
 
@@ -275,6 +343,8 @@ changes), the older one would be re-applied.
 
 Manual scripts live in `manual_tests/layout_*.py`; each states the operation,
 expected result and failure condition. `tests/test_layout.py` automates them.
+Run `python manual_tests/panel_state.py` to inspect the workspace `panels`
+snapshot and per-panel Dash `MATCH`/`ALL` state callbacks.
 
 No custom localStorage persistence, floating/pop-out API,
 custom headers, event API, or other Dockview views are provided.

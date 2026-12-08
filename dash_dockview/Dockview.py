@@ -119,6 +119,9 @@ Keyword arguments:
     Programmatically open, close, move, float, dock, maximize,
     restore, or activate a panel.
 
+- panels (boolean | number | string | dict | list; optional):
+    State for every declared panel, including runtime-closed panels.
+
 - persisted_props (boolean | number | string | dict | list; optional):
     Props to persist.
 
@@ -128,11 +131,8 @@ Keyword arguments:
 - persistence_type (a value equal to: None, 'local', 'session', 'memory'; optional):
     Where persisted props are stored.
 
-- setProps (dict; optional):
+- setProps (optional):
     Dash callback used to publish prop updates.
-
-    `setProps` is a dict with keys:
-
 
 - singleTabMode (a value equal to: None, 'fullwidth', 'default'; optional):
     Width behavior of the tab in single-tab groups.
@@ -199,6 +199,7 @@ Keyword arguments:
         style: typing.Optional[typing.Any] = None,
         className: typing.Optional[typing.Union[str]] = None,
         layout: typing.Optional[typing.Any] = None,
+        panels: typing.Optional[typing.Any] = None,
         panel_action: typing.Optional[typing.Any] = None,
         activePanel: typing.Optional[typing.Union[str]] = None,
         panelClosed: typing.Optional[typing.Union["PanelClosed"]] = None,
@@ -222,9 +223,9 @@ Keyword arguments:
         persistence_type: typing.Optional[Literal[None, "local", "session", "memory"]] = None,
         **kwargs
     ):
-        self._prop_names = ['children', 'id', 'activePanel', 'className', 'closeEmptyGroups', 'defaultHeaderPosition', 'disableDnd', 'disableFloatingGroups', 'floatingGroupBounds', 'floatingGroupDragHandle', 'layout', 'locked', 'noPanelsOverlay', 'panelActionResult', 'panelClosed', 'panelEvent', 'panel_action', 'persisted_props', 'persistence', 'persistence_type', 'setProps', 'singleTabMode', 'style', 'tab_variant', 'theme', 'theme_overrides', 'theme_preset']
+        self._prop_names = ['children', 'id', 'activePanel', 'className', 'closeEmptyGroups', 'defaultHeaderPosition', 'disableDnd', 'disableFloatingGroups', 'floatingGroupBounds', 'floatingGroupDragHandle', 'layout', 'locked', 'noPanelsOverlay', 'panelActionResult', 'panelClosed', 'panelEvent', 'panel_action', 'panels', 'persisted_props', 'persistence', 'persistence_type', 'setProps', 'singleTabMode', 'style', 'tab_variant', 'theme', 'theme_overrides', 'theme_preset']
         self._valid_wildcard_attributes =            []
-        self.available_properties = ['children', 'id', 'activePanel', 'className', 'closeEmptyGroups', 'defaultHeaderPosition', 'disableDnd', 'disableFloatingGroups', 'floatingGroupBounds', 'floatingGroupDragHandle', 'layout', 'locked', 'noPanelsOverlay', 'panelActionResult', 'panelClosed', 'panelEvent', 'panel_action', 'persisted_props', 'persistence', 'persistence_type', 'setProps', 'singleTabMode', 'style', 'tab_variant', 'theme', 'theme_overrides', 'theme_preset']
+        self.available_properties = ['children', 'id', 'activePanel', 'className', 'closeEmptyGroups', 'defaultHeaderPosition', 'disableDnd', 'disableFloatingGroups', 'floatingGroupBounds', 'floatingGroupDragHandle', 'layout', 'locked', 'noPanelsOverlay', 'panelActionResult', 'panelClosed', 'panelEvent', 'panel_action', 'panels', 'persisted_props', 'persistence', 'persistence_type', 'setProps', 'singleTabMode', 'style', 'tab_variant', 'theme', 'theme_overrides', 'theme_preset']
         self.available_wildcard_properties =            []
         _explicit_args = kwargs.pop('_explicit_args')
         _locals = locals()

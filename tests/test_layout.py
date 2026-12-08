@@ -313,3 +313,56 @@ def test_callback_panel_controls_and_semantic_events(open_app):
         '"reference panel \\"missing\\" is not open"'
     )
     assert not errors
+
+
+def test_panel_state_registry_and_pattern_callbacks(open_app):
+    page, errors = open_app("panel_state.py")
+
+    def workspace_states():
+        return {
+            state["panelId"]: state
+            for state in json.loads(page.locator("#workspace-state").inner_text())
+        }
+
+    expect(page.locator("#workspace-state")).to_contain_text('"open": true')
+    states = workspace_states()
+    assert set(states) == {"a", "b"}
+    assert all(state["declared"] and state["mounted"] for state in states.values())
+
+    page.get_by_role("tab", name="A").click(position={"x": 8, "y": 15})
+    expect(page.get_by_text("a: open=True active=True", exact=True)).to_be_visible()
+    expect(page.locator("#all-panel-state")).to_contain_text('"panelId": "a"')
+    page.evaluate(
+        "window.originalPanelAContent = document.querySelector('#panel-a-content')"
+    )
+
+    page.locator("#close-a").click()
+    expect(page.get_by_role("tab", name="A")).to_have_count(0)
+    expect(page.locator("#workspace-state")).to_contain_text('"open": false')
+    assert workspace_states()["a"]["location"] == "closed"
+    assert workspace_states()["a"]["mounted"] is True
+
+    page.locator("#open-a").click()
+    expect(page.get_by_role("tab", name="A")).to_be_visible()
+    page.wait_for_function(
+        """() => JSON.parse(
+            document.querySelector("#workspace-state").textContent
+        ).find(state => state.panelId === "a").open"""
+    )
+    assert workspace_states()["a"]["open"] is True
+    assert page.evaluate(
+        "window.originalPanelAContent === document.querySelector('#panel-a-content')"
+    )
+
+    page.get_by_role("button", name="Remove B declaration").click()
+    expect(page.get_by_role("tab", name="B")).to_have_count(0)
+    expect(page.locator("#b-declaration-state")).to_have_text(
+        "B declaration removed"
+    )
+    page.wait_for_function(
+        """() => JSON.parse(
+            document.querySelector("#workspace-state").textContent
+        ).length === 1"""
+    )
+    assert set(workspace_states()) == {"a"}
+    assert not errors
