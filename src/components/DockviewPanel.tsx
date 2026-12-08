@@ -48,6 +48,34 @@ interface Props {
   contentClassName?: string;
   /** Optional CSS styles for the stable panel content host. */
   contentStyle?: React.CSSProperties;
+  /** Initial tab menu configuration. */
+  tabControls?:
+    | boolean
+    | {
+        menuLabel?: string;
+        items?: Array<
+          | "maximize_restore"
+          | "float_dock"
+          | {
+              action?: "maximize_restore" | "float_dock";
+              id?: string;
+              label?:
+                | string
+                | {
+                    default: string;
+                    alternate?: string;
+                  };
+              ariaLabel?:
+                | string
+                | {
+                    default: string;
+                    alternate?: string;
+                  };
+              disabled?: boolean;
+              separator?: boolean;
+            }
+        >;
+      };
   /** Current state of this declared panel. */
   panelState?: PanelState;
   /** Dash callback used to publish panel state. */
@@ -72,6 +100,7 @@ export default function DockviewPanel({
   contentId,
   contentClassName,
   contentStyle,
+  tabControls,
   setProps,
 }: Props) {
   const runtimeId = panelId ?? (typeof id === "string" ? id : undefined);
@@ -127,6 +156,7 @@ export default function DockviewPanel({
       minimumHeight,
       maximumWidth,
       maximumHeight,
+      tabControls,
     });
   }, [workspace, runtimeId, element]);
 
