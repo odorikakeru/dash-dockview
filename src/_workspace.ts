@@ -49,6 +49,7 @@ export interface PanelEntry extends PanelEntryOptions {
   id: string;
   title: string;
   element: HTMLElement;
+  publishState?: (state: PanelState) => void;
 }
 
 export type PanelEventKind =
@@ -78,8 +79,22 @@ export interface PanelActionResult {
   message?: string;
 }
 
+export interface PanelState {
+  panelId: string;
+  title: string;
+  declared: true;
+  mounted: true;
+  open: boolean;
+  active: boolean;
+  location: "grid" | "floating" | "edge" | "popout" | "closed";
+  groupId: string | null;
+  maximized: boolean;
+  edge: "left" | "right" | "top" | "bottom" | null;
+}
+
 export interface WorkspaceUpdate {
   layout?: Record<string, unknown>;
+  panels?: PanelState[];
   activePanel?: string | null;
   panelClosed?: {
     panelId: string;
@@ -188,6 +203,8 @@ export class Workspace {
     string,
     "grid" | "floating" | "edge" | "popout"
   >();
+  private statesSerialized: string | undefined;
+  private panelStatesSerialized = new Map<string, string>();
 
   attach(api: DockviewApi, host: HTMLElement, publish: PublishUpdate): void {
     this.api = api;
@@ -195,6 +212,8 @@ export class Workspace {
     this.synced = undefined;
     this.dirty = false;
     this.pointerDown = false;
+    this.statesSerialized = undefined;
+    this.panelStatesSerialized.clear();
 
     const win = host.ownerDocument.defaultView ?? window;
     const press = () => {
@@ -223,8 +242,12 @@ export class Workspace {
             this.commandRequestByPanel.get(panel.id),
           );
         }
+        this.publishStates();
       },
     );
+    const panelAdd = api.onDidAddPanel(() => {
+      queueMicrotask(() => this.publishStates());
+    });
     const panelRemove = api.onDidRemovePanel((panel) => {
       const origin = this.commandActionByPanel.has(panel.id)
         ? "api"
@@ -246,6 +269,7 @@ export class Workspace {
         }
         if (!stillOpen) this.panelLocations.delete(panel.id);
         this.commandActionByPanel.delete(panel.id);
+        this.publishStates();
       });
     });
     const panelMove = api.onDidMovePanel((event) => {
@@ -270,6 +294,7 @@ export class Workspace {
           : (this.mutationOrigin ?? "api"),
         this.commandRequestByPanel.get(event.panel.id),
       );
+      this.publishStates();
     });
     const mutationStart = api.onWillMutateLayout(({ origin }) => {
       this.mutationOrigin = origin;
@@ -290,6 +315,7 @@ export class Workspace {
             ? this.commandRequestByPanel.get(group.activePanel.id)
             : undefined,
         );
+        this.publishStates();
       },
     );
 
@@ -299,6 +325,7 @@ export class Workspace {
       () => win.removeEventListener("pointercancel", release, true),
       () => layoutChange.dispose(),
       () => activePanelChange.dispose(),
+      () => panelAdd.dispose(),
       () => panelRemove.dispose(),
       () => panelMove.dispose(),
       () => mutationStart.dispose(),
@@ -310,6 +337,7 @@ export class Workspace {
     for (const panel of api.panels) {
       this.panelLocations.set(panel.id, panel.api.location.type);
     }
+    this.publishStates();
   }
 
   detach(): void {
@@ -321,6 +349,7 @@ export class Workspace {
     this.commandRequestByPanel.clear();
     this.commandActionByPanel.clear();
     this.panelLocations.clear();
+    this.panelStatesSerialized.clear();
   }
 
   updateOptions(options: WorkspaceOptions): void {
@@ -360,6 +389,7 @@ export class Workspace {
     for (const panel of api.panels) {
       this.panelLocations.set(panel.id, panel.api.location.type);
     }
+    this.publishStates();
   }
 
   // Publishing waits for the pointer to be released so a sash drag produces
@@ -575,11 +605,14 @@ export class Workspace {
     }
     this.panels.set(panel.id, panel);
     this.add(panel);
+    this.publishStates();
     return () => {
       this.panels.delete(panel.id);
       this.panelLocations.delete(panel.id);
+      this.panelStatesSerialized.delete(panel.id);
       const existing = this.api?.getPanel(panel.id);
       if (existing) this.api?.removePanel(existing);
+      this.publishStates();
     };
   }
 
@@ -596,12 +629,15 @@ export class Workspace {
         maximumHeight: options.maximumHeight,
       });
     }
+    this.publishStates();
   }
 
   setTitle(id: string, title: string): void {
     const panel = this.panels.get(id);
-    if (panel) panel.title = title;
+    if (!panel) return;
+    panel.title = title;
     this.api?.getPanel(id)?.api.setTitle(title);
+    this.publishStates();
   }
 
   element(id: string): HTMLElement {
@@ -667,6 +703,41 @@ export class Workspace {
   private rememberPanel(panel: IDockviewPanel): IDockviewPanel {
     this.panelLocations.set(panel.id, panel.api.location.type);
     return panel;
+  }
+
+  private stateFor(entry: PanelEntry): PanelState {
+    const panel = this.api?.getPanel(entry.id);
+    const panelLocation = panel?.api.location;
+    const location = panel ? (panelLocation?.type ?? "grid") : "closed";
+    return {
+      panelId: entry.id,
+      title: entry.title,
+      declared: true,
+      mounted: true,
+      open: panel !== undefined,
+      active: this.api?.activePanel?.id === entry.id,
+      location,
+      groupId: panel?.group.id ?? null,
+      maximized: panel?.api.isMaximized() ?? false,
+      edge: panelLocation?.type === "edge" ? panelLocation.position : null,
+    };
+  }
+
+  private publishStates(): void {
+    const states = Array.from(this.panels.values(), (entry) =>
+      this.stateFor(entry),
+    );
+    for (const state of states) {
+      const serialized = JSON.stringify(state);
+      if (serialized === this.panelStatesSerialized.get(state.panelId))
+        continue;
+      this.panelStatesSerialized.set(state.panelId, serialized);
+      this.panels.get(state.panelId)?.publishState?.(state);
+    }
+    const serialized = JSON.stringify(states);
+    if (serialized === this.statesSerialized) return;
+    this.statesSerialized = serialized;
+    this.publish?.({ panels: states });
   }
 
   private addDeferred(panel: PanelEntry): void {

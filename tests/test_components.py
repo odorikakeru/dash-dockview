@@ -17,6 +17,17 @@ def test_generated_components_keep_independent_ids():
     assert len(layout["props"]["children"]) == 2
 
 
+def test_panel_supports_pattern_matching_dash_id_and_runtime_id():
+    panel = ddv.DockviewPanel(
+        "Hello",
+        id={"type": "dock-panel", "index": "hello"},
+        panelId="hello",
+        title="Hello",
+    )
+    assert panel.id == {"type": "dock-panel", "index": "hello"}
+    assert panel.panelId == "hello"
+
+
 def test_required_panel_metadata():
     with pytest.raises(TypeError):
         ddv.DockviewPanel("content", title="Missing ID")

@@ -1,10 +1,12 @@
-import React, { useContext, useLayoutEffect, useState } from "react";
+import React, { useContext, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { PanelPosition, WorkspaceContext } from "../_workspace";
+import { PanelPosition, PanelState, WorkspaceContext } from "../_workspace";
 
 interface Props {
   /** Unique Dockview panel ID, independent of IDs inside the panel. */
-  id: string;
+  id: string | Record<string, unknown>;
+  /** Dockview runtime panel ID. Required when `id` is a pattern-matching object. */
+  panelId?: string;
   /** Text displayed on the panel tab. */
   title: string;
   /** Arbitrary Dash children. */
@@ -46,11 +48,16 @@ interface Props {
   contentClassName?: string;
   /** Optional CSS styles for the stable panel content host. */
   contentStyle?: React.CSSProperties;
+  /** Current state of this declared panel. */
+  panelState?: PanelState;
+  /** Dash callback used to publish panel state. */
+  setProps?: (props: { panelState: PanelState }) => void;
 }
 
 /** A logical panel in a Dockview workspace. */
 export default function DockviewPanel({
   id,
+  panelId,
   title,
   children,
   initialPosition,
@@ -65,20 +72,35 @@ export default function DockviewPanel({
   contentId,
   contentClassName,
   contentStyle,
+  setProps,
 }: Props) {
+  const runtimeId = panelId ?? (typeof id === "string" ? id : undefined);
+  if (!runtimeId) {
+    throw new Error(
+      "DockviewPanel requires panelId when id is a pattern-matching object",
+    );
+  }
   const workspace = useContext(WorkspaceContext);
+  const setPropsRef = useRef(setProps);
   const [element] = useState(() => {
     const host = document.createElement("div");
     host.style.width = "100%";
     host.style.height = "100%";
     host.style.overflow = "auto";
     host.dataset.dashDockviewPanel = "";
-    host.dataset.dashDockviewPanelId = id;
+    host.dataset.dashDockviewPanelId = runtimeId;
     return host;
   });
+  const publishStateRef = useRef((state: PanelState) =>
+    setPropsRef.current?.({ panelState: state }),
+  );
 
   useLayoutEffect(() => {
-    element.dataset.dashDockviewPanelId = id;
+    setPropsRef.current = setProps;
+  }, [setProps]);
+
+  useLayoutEffect(() => {
+    element.dataset.dashDockviewPanelId = runtimeId;
     if (contentId) element.id = contentId;
     else element.removeAttribute("id");
     element.className = contentClassName ?? "";
@@ -87,14 +109,15 @@ export default function DockviewPanel({
     element.style.height = "100%";
     element.style.overflow = "auto";
     Object.assign(element.style, contentStyle);
-  }, [element, id, contentId, contentClassName, contentStyle]);
+  }, [element, runtimeId, contentId, contentClassName, contentStyle]);
 
   useLayoutEffect(() => {
     if (!workspace) throw new Error("DockviewPanel requires a Dockview parent");
     return workspace.register({
-      id,
+      id: runtimeId,
       title,
       element,
+      publishState: publishStateRef.current,
       initialPosition,
       floating,
       inactive,
@@ -105,10 +128,10 @@ export default function DockviewPanel({
       maximumWidth,
       maximumHeight,
     });
-  }, [workspace, id, element]);
+  }, [workspace, runtimeId, element]);
 
   useLayoutEffect(() => {
-    workspace?.updatePanel(id, {
+    workspace?.updatePanel(runtimeId, {
       initialPosition,
       floating,
       inactive,
@@ -121,7 +144,7 @@ export default function DockviewPanel({
     });
   }, [
     workspace,
-    id,
+    runtimeId,
     initialPosition,
     floating,
     inactive,
@@ -134,8 +157,8 @@ export default function DockviewPanel({
   ]);
 
   useLayoutEffect(() => {
-    workspace?.setTitle(id, title);
-  }, [workspace, id, title]);
+    workspace?.setTitle(runtimeId, title);
+  }, [workspace, runtimeId, title]);
 
   return createPortal(children, element);
 }

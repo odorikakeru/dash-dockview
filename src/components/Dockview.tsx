@@ -5,6 +5,7 @@ import "../themes.css";
 import {
   HeaderPosition,
   PanelAction,
+  PanelState,
   Workspace,
   WorkspaceContext,
   WorkspaceOptions,
@@ -25,6 +26,8 @@ interface Props {
    * arrangement. `children` remain authoritative for which panels exist.
    */
   layout?: Record<string, unknown> | null;
+  /** State for every declared panel, including runtime-closed panels. */
+  panels?: PanelState[];
   /** Programmatically open, close, move, float, dock, maximize, restore, or activate a panel. */
   panel_action?: PanelAction | null;
   /** Active runtime panel ID. */
@@ -101,6 +104,7 @@ interface Props {
   /** Dash callback used to publish prop updates. */
   setProps?: (props: {
     layout?: Record<string, unknown>;
+    panels?: PanelState[];
     activePanel?: string | null;
     panelClosed?: {
       panelId: string;
