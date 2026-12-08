@@ -276,6 +276,20 @@ def test_callback_panel_controls_and_semantic_events(open_app):
     a = page.get_by_role("tab", name="A").bounding_box()
     b = page.get_by_role("tab", name="B").bounding_box()
     assert a and b and b["x"] > a["x"]
+    expect(page.get_by_role("button", name="Actions for A")).to_have_count(0)
+    b_tab = page.get_by_role("tab", name="B")
+    expect(b_tab.get_by_role("button", name="Actions for B")).to_have_count(1)
+
+    c_tab = page.get_by_role("tab", name="C")
+    c_tab.click(position={"x": 8, "y": 15})
+    c_menu = c_tab.get_by_role("button", name="Actions for C")
+    c_menu.click()
+    expect(page.get_by_role("menuitem", name="Float panel")).to_be_visible()
+    expect(page.get_by_role("menuitem", name="Maximize panel")).to_have_count(0)
+    page.keyboard.press("Escape")
+    expect(page.get_by_role("menu")).to_have_count(0)
+    expect(c_menu).to_be_focused()
+    b_tab.click(position={"x": 8, "y": 15})
 
     page.get_by_role("button", name="Lock layout (click again to unlock)").click()
     expect(page.locator("#lock-state")).to_have_text("Layout lock: on")
@@ -312,6 +326,38 @@ def test_callback_panel_controls_and_semantic_events(open_app):
     expect(page.locator("#action-result")).to_contain_text(
         '"reference panel \\"missing\\" is not open"'
     )
+
+    b_tab.get_by_role("button", name="Actions for B").click()
+    page.get_by_role("menuitem", name="Maximize panel").click()
+    expect(page.locator("#panel-event")).to_contain_text('"kind": "maximize"')
+    expect(page.locator("#panel-event")).to_contain_text('"origin": "user"')
+
+    b_tab.get_by_role("button", name="Actions for B").click()
+    page.get_by_role("menuitem", name="Restore panel").click()
+    expect(page.locator("#panel-event")).to_contain_text('"kind": "restore"')
+    expect(page.locator("#panel-event")).to_contain_text('"origin": "user"')
+
+    b_tab.get_by_role("button", name="Actions for B").click()
+    page.get_by_role("menuitem", name="Float panel").click()
+    expect(page.locator(".dv-resize-container")).to_have_count(1)
+    expect(page.locator("#panel-event")).to_contain_text('"kind": "float"')
+    expect(page.locator("#panel-event")).to_contain_text('"origin": "user"')
+
+    page.get_by_role("tab", name="B").get_by_role(
+        "button", name="Actions for B"
+    ).click()
+    page.get_by_role("menuitem", name="Dock panel").click()
+    expect(page.locator(".dv-resize-container")).to_have_count(0)
+    expect(page.locator("#panel-event")).to_contain_text('"kind": "dock"')
+    expect(page.locator("#panel-event")).to_contain_text('"origin": "user"')
+
+    b_tab.get_by_role("button", name="Actions for B").click()
+    page.get_by_role("heading", name="Callback panel controls").click()
+    expect(page.get_by_role("menu")).to_have_count(0)
+
+    b_tab.get_by_role("button", name="Actions for B").click()
+    page.keyboard.press("Tab")
+    expect(page.get_by_role("menu")).to_have_count(0)
     assert not errors
 
 

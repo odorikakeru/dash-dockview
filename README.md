@@ -298,6 +298,53 @@ These options are passed when Dockview is created and updated with
 drop/movement operations while retaining the programmatic API, and
 `disableDnd` disables Dockview drag and drop more broadly.
 
+## Opt-in tab controls
+
+Panel tabs can expose an ellipsis menu for common Dockview operations:
+
+```python
+ddv.Dockview(
+    [...],
+    id="workspace",
+    tabControls=True,
+)
+```
+
+The default menu contains `maximize/restore` and `float/dock`. It is disabled
+unless explicitly enabled. Configuration can be scoped to the workspace and
+overridden by a panel:
+
+```python
+ddv.Dockview(
+    [
+        ddv.DockviewPanel(
+            ...,
+            id="output",
+            title="Output",
+            tabControls={"items": ["float_dock"]},
+        ),
+        ddv.DockviewPanel(
+            ...,
+            id="log",
+            title="Log",
+            tabControls=False,
+        ),
+    ],
+    tabControls=True,
+)
+```
+
+`True` enables the standard items, `False` disables the menu, and an object
+with `items` supplies that tab's menu. A panel's value takes precedence over
+the workspace default; omitting it inherits the workspace value. These are
+initial-render controls because changing a Dockview tab renderer at runtime
+would otherwise require replacing the runtime panel and can remount content.
+
+The existing close button is independent. Menu actions publish the same
+`panelEvent` values as callback-driven actions, with `"origin": "user"`.
+Maximize operates on the panel's whole Dockview group. The menu supports
+keyboard navigation, Escape, outside click, and focus restoration.
+
 ## Layout state
 
 `Dockview.layout` is Dockview's native `toJSON()` output and works as normal

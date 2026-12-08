@@ -2,6 +2,7 @@ import React, { useLayoutEffect, useRef, useState } from "react";
 import { createDockview } from "dockview-react";
 import "dockview-react/dist/styles/dockview.css";
 import "../themes.css";
+import "../tabControls.css";
 import {
   HeaderPosition,
   PanelAction,
@@ -101,6 +102,12 @@ interface Props {
   theme_overrides?: Record<string, string | number>;
   /** Visual treatment for panel tabs. */
   tab_variant?: "default" | "outline" | "pills";
+  /** Initial tab menu configuration. */
+  tabControls?:
+    | boolean
+    | {
+        items?: Array<"maximize_restore" | "float_dock">;
+      };
   /** Dash callback used to publish prop updates. */
   setProps?: (props: {
     layout?: Record<string, unknown>;
@@ -142,6 +149,7 @@ export default function Dockview({
   theme_preset,
   theme_overrides,
   tab_variant,
+  tabControls,
   setProps,
 }: Props) {
   const host = useRef<HTMLDivElement>(null);
@@ -155,6 +163,7 @@ export default function Dockview({
 
   useLayoutEffect(() => {
     if (!host.current) return;
+    workspace.setTabControls(tabControls);
     const options: WorkspaceOptions = {
       locked,
       disableDnd,
@@ -168,6 +177,8 @@ export default function Dockview({
     };
     const api = createDockview(host.current, {
       ...options,
+      createTabComponent: ({ id, name }) =>
+        workspace.createTabComponent(id, name),
       createComponent: ({ id: panelId }) => ({
         element: workspace.element(panelId),
         init: () => {},
