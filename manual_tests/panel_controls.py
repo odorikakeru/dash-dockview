@@ -1,4 +1,10 @@
-"""Exercise callback-driven panel placement, floating, maximize, and events."""
+"""Exercise callback-driven panel placement, floating, maximize, and events.
+
+The lock test is interactive: click "Toggle layout lock", then try dragging
+tab B onto tab A. A locked layout rejects the drag; programmatic actions still
+run. The invalid-move test deliberately references a nonexistent panel to
+exercise Dockview's action error result.
+"""
 
 import json
 import os
@@ -14,14 +20,27 @@ app = Dash(__name__)
 
 app.layout = html.Div(
     [
+        html.H2("Callback panel controls"),
+        html.P(
+            "Move B and the other actions use Dash callbacks. Lock layout only "
+            "blocks user drag-and-drop; it does not disable programmatic actions."
+        ),
         html.Button("Move B into A", id="move-b"),
         html.Button("Float B", id="float-b"),
         html.Button("Dock B", id="dock-b"),
         html.Button("Maximize B", id="maximize-b"),
         html.Button("Restore B", id="restore-b"),
-        html.Button("Lock layout", id="lock-layout"),
-        html.Button("Move B to missing panel", id="move-b-missing"),
+        html.Button("Lock layout (click again to unlock)", id="lock-layout"),
+        html.Div("Layout lock: off", id="lock-state"),
+        html.Button(
+            "Test invalid move (expect error)",
+            id="move-b-missing",
+            title="Moves B relative to a panel that does not exist.",
+        ),
+        html.P("The invalid move should be rejected and reported below."),
+        html.Strong("Most recent action result"),
         html.Pre(id="action-result"),
+        html.Strong("Most recent panel event"),
         html.Pre(id="panel-event"),
         ddv.Dockview(
             [
@@ -99,9 +118,14 @@ def control_panel(*clicks):
     return result
 
 
-@callback(Output("workspace", "locked"), Input("lock-layout", "n_clicks"))
+@callback(
+    Output("workspace", "locked"),
+    Output("lock-state", "children"),
+    Input("lock-layout", "n_clicks"),
+)
 def lock_layout(clicks):
-    return bool((clicks or 0) % 2)
+    locked = bool((clicks or 0) % 2)
+    return locked, f"Layout lock: {'on' if locked else 'off'}"
 
 
 @callback(Output("action-result", "children"), Input("workspace", "panelActionResult"))

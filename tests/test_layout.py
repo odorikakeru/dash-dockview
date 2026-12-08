@@ -277,7 +277,8 @@ def test_callback_panel_controls_and_semantic_events(open_app):
     b = page.get_by_role("tab", name="B").bounding_box()
     assert a and b and b["x"] > a["x"]
 
-    page.get_by_role("button", name="Lock layout").click()
+    page.get_by_role("button", name="Lock layout (click again to unlock)").click()
+    expect(page.locator("#lock-state")).to_have_text("Layout lock: on")
     page.get_by_role("tab", name="B").drag_to(page.get_by_role("tab", name="A"))
     expect(page.locator(".dv-groupview")).to_have_count(2)
 
@@ -306,7 +307,7 @@ def test_callback_panel_controls_and_semantic_events(open_app):
     expect(page.locator("#action-result")).to_contain_text('"action": "restore"')
     expect(page.locator("#panel-event")).to_contain_text('"kind": "restore"')
 
-    page.get_by_role("button", name="Move B to missing panel").click()
+    page.get_by_role("button", name="Test invalid move (expect error)").click()
     expect(page.locator("#action-result")).to_contain_text('"status": "error"')
     expect(page.locator("#action-result")).to_contain_text(
         '"reference panel \\"missing\\" is not open"'
