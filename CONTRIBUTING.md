@@ -14,7 +14,7 @@ Dash/React support policy in `README.md`.
 
 ## Development
 
-Python 3.9+, Node.js, and npm are required. The supported example/test runtime
+Python 3.12+, Node.js, and npm are required. The supported example/test runtime
 sets `REACT_VERSION=19.2.4` before importing Dash. Activate the virtual
 environment with `source .venv/bin/activate` on POSIX or
 `.\.venv\Scripts\Activate.ps1` in Windows PowerShell.
@@ -51,11 +51,15 @@ If feature status or licensing is unclear, stop and open an issue before
 coding.
 
 Any future Enterprise integration must use the official package through an
-approved, licensed, optional path and must not affect free-tier users. This rule
-applies to all current and future development, not only edge or auto-hide
-features.
+approved, licensed, optional path and must not affect free-tier users.
 
 ## Pull request expectations
+
+Pull requests must be submitted for review by a human. AI agents may prepare,
+push, and open draft pull requests, but must not mark them ready for review or
+submit the final pull request. Before doing so, the human submitter must read
+and understand the changes and accept responsibility for the submission; the
+use of an agent does not transfer that responsibility.
 
 - Keep each pull request focused and explain the user-visible reason for the
   change.
