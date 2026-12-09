@@ -143,6 +143,23 @@ app.layout = dmc.MantineProvider(
                     ),
                     id="dmc-controls",
                     title="DMC Controls",
+                    tabControls={
+                        "menuLabel": "Panel actions for {title}",
+                        "items": [
+                            {
+                                "action": "float_dock",
+                                "label": {
+                                    "default": "Detach panel",
+                                    "alternate": "Re-dock panel",
+                                },
+                            },
+                            {"separator": True},
+                            {
+                                "id": "settings",
+                                "label": "Panel settings",
+                            },
+                        ],
+                    },
                 ),
                 ddv.DockviewPanel(
                     dmc.Box(
@@ -182,6 +199,7 @@ app.layout = dmc.MantineProvider(
                     ),
                     id="dmc-overlay",
                     title="DMC Overlay",
+                    tabControls=True,
                 ),
             ],
             id="dmc-dockview",

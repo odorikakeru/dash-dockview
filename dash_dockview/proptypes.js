@@ -29,7 +29,7 @@ pk.Dockview.propTypes = {id:pt.oneOfType([pt.string]),
  theme_overrides:pt.any,
  tab_variant:pt.oneOf(['default','outline','pills']),
  tabControls:pt.oneOfType([pt.bool,pt.shape({menuLabel:pt.oneOfType([pt.string]),items:pt.any})]),
- setProps:pt.oneOfType([pt.shape({})]),
+ setProps:pt.any,
  persistence:pt.oneOfType([pt.string,pt.number,pt.bool]),
  persisted_props:pt.any,
  persistence_type:pt.oneOf(['local','session','memory'])};

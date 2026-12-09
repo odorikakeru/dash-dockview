@@ -1,4 +1,5 @@
 import pytest
+from pathlib import Path
 from dash import Dash, dcc, html
 import dash_dockview as ddv
 
@@ -80,3 +81,13 @@ def test_dash_serves_bundle_and_layout():
     response = client.get("/_dash-component-suites/dash_dockview/dash_dockview.min.js")
     assert response.status_code == 200
     assert b"dockview" in response.data
+
+
+def test_dockview_set_props_prop_type_accepts_dash_callback():
+    """Development prop validation must accept Dash's injected setProps function."""
+    prop_types = Path(ddv.__file__).with_name("proptypes.js").read_text(
+        encoding="utf-8"
+    )
+    dockview_types = prop_types.split("pk.DockviewPanel.propTypes", 1)[0]
+
+    assert "setProps:pt.any" in dockview_types

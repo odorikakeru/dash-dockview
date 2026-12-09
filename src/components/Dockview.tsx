@@ -137,18 +137,7 @@ interface Props {
         >;
       };
   /** Dash callback used to publish prop updates. */
-  setProps?: (props: {
-    layout?: Record<string, unknown>;
-    panels?: PanelState[];
-    activePanel?: string | null;
-    panelClosed?: {
-      panelId: string;
-      sequence: number;
-    };
-    panelEvent?: Props["panelEvent"];
-    panelActionResult?: Props["panelActionResult"];
-    tabControlEvent?: Props["tabControlEvent"];
-  }) => void;
+  setProps?: any;
   /** Enable Dash persistence of the layout. */
   persistence?: boolean | string | number;
   /** Props to persist. */

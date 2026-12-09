@@ -64,9 +64,9 @@ Keyword arguments:
 
 - layout (boolean | number | string | dict | list; optional):
     Serialized Dockview layout (Dockview's native `toJSON()` output).
-    Updated when the user changes the arrangement; setting it restores
-    that arrangement. `children` remain authoritative for which panels
-    exist.
+    Updated  when the user changes the arrangement; setting it
+    restores that  arrangement. `children` remain authoritative for
+    which panels exist.
 
 - locked (boolean; optional):
     Lock panel and group movement.
@@ -131,11 +131,8 @@ Keyword arguments:
 - persistence_type (a value equal to: None, 'local', 'session', 'memory'; optional):
     Where persisted props are stored.
 
-- setProps (dict; optional):
+- setProps (boolean | number | string | dict | list; optional):
     Dash callback used to publish prop updates.
-
-    `setProps` is a dict with keys:
-
 
 - singleTabMode (a value equal to: None, 'fullwidth', 'default'; optional):
     Width behavior of the tab in single-tab groups.

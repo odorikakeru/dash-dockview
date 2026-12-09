@@ -9,13 +9,11 @@ exercise Dockview's action error result.
 import json
 import os
 
-os.environ["REACT_VERSION"] = "19.2.4"
-
-from dash import Dash, Input, Output, callback, ctx, html
+from dash import Dash, Input, Output, _dash_renderer, callback, ctx, html
 
 import dash_dockview as ddv
 
-
+_dash_renderer._set_react_version("19.2.4")
 app = Dash(__name__)
 
 app.layout = html.Div(
