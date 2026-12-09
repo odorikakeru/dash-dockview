@@ -1,3 +1,4 @@
+import json
 import pytest
 from pathlib import Path
 from dash import Dash, dcc, html
@@ -88,6 +89,19 @@ def test_dockview_set_props_prop_type_accepts_dash_callback():
     prop_types = Path(ddv.__file__).with_name("proptypes.js").read_text(
         encoding="utf-8"
     )
-    dockview_types = prop_types.split("pk.DockviewPanel.propTypes", 1)[0]
+    dockview_types = prop_types.split("pk.Dockview.propTypes = ", 1)[1].split(
+        "pk.DockviewPanel.propTypes", 1
+    )[0]
+    set_props = [
+        line.strip()
+        for line in dockview_types.splitlines()
+        if line.strip().startswith("setProps:")
+    ]
+    assert set_props == ["setProps:pt.any,"]
 
-    assert "setProps:pt.any" in dockview_types
+    metadata = json.loads(
+        Path(ddv.__file__).with_name("metadata.json").read_text(encoding="utf-8")
+    )
+    prop = metadata["src/components/Dockview.tsx"]["props"]["setProps"]
+    assert prop["required"] is False
+    assert prop["type"]["name"] == "any"

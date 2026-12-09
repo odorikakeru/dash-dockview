@@ -45,6 +45,62 @@ def demo_url():
         process.wait(timeout=10)
 
 
+def test_debug_mode_accepts_injected_set_props():
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    env = {**os.environ, "PORT": str(port), "REACT_VERSION": "19.2.4"}
+    process = subprocess.Popen(
+        [
+            sys.executable,
+            "-c",
+            "import os; from examples.app import app; "
+            "app.run(debug=True, use_reloader=False, port=int(os.environ['PORT']))",
+        ],
+        cwd=ROOT,
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    url = f"http://127.0.0.1:{port}"
+    try:
+        for _ in range(100):
+            if process.poll() is not None:
+                raise RuntimeError("Debug server exited before starting")
+            try:
+                with urlopen(url, timeout=1):
+                    break
+            except URLError:
+                time.sleep(0.1)
+        else:
+            raise RuntimeError("Debug server did not start")
+
+        with playwright.sync_playwright() as p:
+            executable = os.environ.get("DASH_DOCKVIEW_CHROMIUM")
+            browser = p.chromium.launch(headless=True, executable_path=executable)
+            try:
+                page = browser.new_page()
+                errors = []
+                page.on("console", lambda message: errors.append(message.text)
+                        if message.type == "error" else None)
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.goto(url)
+                playwright.expect(page.get_by_role("tab", name="Controls")).to_be_visible()
+                assert page.evaluate(
+                    "window.dash_dockview.Dockview.propTypes.setProps === window.PropTypes.any"
+                )
+                page.get_by_role("tab", name="Controls").click()
+                page.get_by_role("button", name="Update", exact=True).click()
+                playwright.expect(page.locator("#output")).to_have_text("Updated 1 times")
+                assert not [error for error in errors if "setProps" in error]
+                assert page.get_by_text("Invalid argument `setProps`").count() == 0
+            finally:
+                browser.close()
+    finally:
+        process.terminate()
+        process.wait(timeout=10)
+
+
 def test_drag_callbacks_identity_and_unmount(demo_url):
     with playwright.sync_playwright() as p:
         executable = os.environ.get("DASH_DOCKVIEW_CHROMIUM")
