@@ -1,4 +1,4 @@
-import plotly.graph_objects as go
+import plotly.graph_objects as go  # type: ignore
 from dash import Dash, Input, Output, callback, dcc, html
 
 import dash_dockview as ddv

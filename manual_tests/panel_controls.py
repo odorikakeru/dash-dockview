@@ -8,8 +8,9 @@ exercise Dockview's action error result.
 
 import json
 import os
+from typing import Any
 
-from dash import Dash, Input, Output, _dash_renderer, callback, ctx, html
+from dash import Dash, Input, Output, _dash_renderer, callback, ctx, dash, html
 
 import dash_dockview as ddv
 
@@ -106,6 +107,9 @@ app.layout = html.Div(
     prevent_initial_call=True,
 )
 def control_panel(*clicks):
+    if not ctx.triggered_id:
+        return dash.no_update
+
     action = {
         "move-b": "move",
         "float-b": "float",
@@ -114,7 +118,7 @@ def control_panel(*clicks):
         "restore-b": "restore",
         "move-b-missing": "move",
     }[ctx.triggered_id]
-    result = {
+    result: dict[str, Any] = {
         "action": action,
         "panelId": "b",
         "requestId": f"{ctx.triggered_id}-{sum(value or 0 for value in clicks)}",

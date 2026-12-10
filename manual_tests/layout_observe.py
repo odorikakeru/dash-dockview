@@ -11,15 +11,14 @@ Failure: `layout` never changes, only changes for some operations, or
 import json
 import os
 
-os.environ["REACT_VERSION"] = "19.2.4"
-
-from dash import Dash, Input, Output, callback, html
+from dash import Dash, Input, Output, _dash_renderer, callback, html
 
 import dash_dockview as ddv
 
 READABLE = {"backgroundColor": "white", "color": "black"}
 calls = {"count": 0}
 
+_dash_renderer._set_react_version('19.2.4')
 app = Dash(__name__)
 
 app.layout = html.Div(

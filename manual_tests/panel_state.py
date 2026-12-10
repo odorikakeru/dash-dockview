@@ -3,13 +3,11 @@
 import json
 import os
 
-os.environ["REACT_VERSION"] = "19.2.4"
-
-from dash import ALL, MATCH, Dash, Input, Output, State, callback, ctx, html
+from dash import ALL, MATCH, Dash, Input, Output, _dash_renderer, callback, ctx, html
 
 import dash_dockview as ddv
 
-
+_dash_renderer._set_react_version('19.2.4')
 app = Dash(__name__, suppress_callback_exceptions=True)
 
 
@@ -79,31 +77,34 @@ def control_panel(close_clicks, open_clicks):
 
 
 @callback(
-    Output("workspace", "children"),
-    Output("b-declaration-state", "children"),
-    Input("remove-b", "n_clicks"),
-    prevent_initial_call=True,
+        Output("workspace", "children"),
+        Output("b-declaration-state", "children"),
+        Input("remove-b", "n_clicks"),
+        prevent_initial_call=True,
 )
 def remove_b(_clicks):
     return panels(include_b=False), "B declaration removed"
 
 
-@callback(Output("workspace-state", "children"), Input("workspace", "panels"))
+@callback(
+        Output("workspace-state", "children"),
+        Input("workspace", "panels")
+)
 def show_workspace_state(states):
     return json.dumps(states, indent=2, sort_keys=True)
 
 
 @callback(
-    Output("all-panel-state", "children"),
-    Input({"type": "dock-panel", "index": ALL}, "panelState"),
+        Output("all-panel-state", "children"),
+        Input({"type": "dock-panel", "index": ALL}, "panelState"),
 )
 def show_all_panel_state(states):
     return json.dumps(states, indent=2, sort_keys=True)
 
 
 @callback(
-    Output({"type": "panel-state-mirror", "index": MATCH}, "children"),
-    Input({"type": "dock-panel", "index": MATCH}, "panelState"),
+        Output({"type": "panel-state-mirror", "index": MATCH}, "children"),
+        Input({"type": "dock-panel", "index": MATCH}, "panelState"),
 )
 def show_matching_panel_state(state):
     if state is None:

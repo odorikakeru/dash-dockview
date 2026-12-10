@@ -7,14 +7,13 @@ Failure: the default arrangement returns after reload.
 
 import os
 
-os.environ["REACT_VERSION"] = "19.2.4"
-
-from dash import Dash, Input, Output, callback, html
+from dash import Dash, Input, Output, _dash_renderer, callback, html
 
 import dash_dockview as ddv
 
 READABLE = {"backgroundColor": "white", "color": "black"}
 
+_dash_renderer._set_react_version('19.2.4')
 app = Dash(__name__)
 
 app.layout = html.Div(
@@ -41,7 +40,11 @@ app.layout = html.Div(
 )
 
 
-@callback(Output("count", "children"), Input("count-button", "n_clicks"), prevent_initial_call=True)
+@callback(
+        Output("count", "children"),
+        Input("count-button", "n_clicks"),
+        prevent_initial_call=True
+)
 def count(clicks):
     return str(clicks)
 

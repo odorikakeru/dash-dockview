@@ -7,13 +7,11 @@ declaration. The host remains addressable by contentId.
 
 import os
 
-os.environ["REACT_VERSION"] = "19.2.4"
-
-from dash import Dash, Input, Output, callback, html
+from dash import Dash, Input, Output, _dash_renderer, callback, html, no_update
 
 import dash_dockview as ddv
 
-
+_dash_renderer._set_react_version('19.2.4')
 app = Dash(__name__)
 
 app.layout = html.Div(
@@ -57,6 +55,8 @@ app.layout = html.Div(
 )
 def control_panel(close_clicks, open_clicks, activate_clicks):
     from dash import ctx
+    if ctx.triggered_id is None:
+        return no_update
 
     action = {
         "close-panel": "close",

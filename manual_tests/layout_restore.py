@@ -11,14 +11,13 @@ text disappears, or the graph stops updating.
 
 import os
 
-os.environ["REACT_VERSION"] = "19.2.4"
-
-from dash import Dash, Input, Output, State, callback, dcc, html
+from dash import Dash, Input, Output, State, _dash_renderer, callback, dcc, html
 
 import dash_dockview as ddv
 
 READABLE = {"backgroundColor": "white", "color": "black"}
 
+_dash_renderer._set_react_version('19.2.4')
 app = Dash(__name__)
 
 app.layout = html.Div(
@@ -54,22 +53,40 @@ app.layout = html.Div(
 )
 
 
-@callback(Output("saved", "data"), Input("save", "n_clicks"), State("workspace", "layout"), prevent_initial_call=True)
+@callback(
+    Output("saved", "data"),
+    Input("save", "n_clicks"),
+    State("workspace", "layout"),
+    prevent_initial_call=True
+)
 def save(_clicks, layout):
     return layout
 
 
-@callback(Output("workspace", "layout"), Input("restore", "n_clicks"), State("saved", "data"), prevent_initial_call=True)
+@callback(
+        Output("workspace", "layout"),
+        Input("restore", "n_clicks"),
+        State("saved", "data"),
+        prevent_initial_call=True
+)
 def restore(_clicks, saved):
     return saved
 
 
-@callback(Output("count", "children"), Input("count-button", "n_clicks"), prevent_initial_call=True)
+@callback(
+        Output("count", "children"),
+        Input("count-button", "n_clicks"),
+        prevent_initial_call=True
+)
 def count(clicks):
     return str(clicks)
 
 
-@callback(Output("graph", "figure"), Input("graph-button", "n_clicks"), prevent_initial_call=True)
+@callback(
+        Output("graph", "figure"),
+        Input("graph-button", "n_clicks"),
+        prevent_initial_call=True
+)
 def update_graph(clicks):
     return {"data": [{"y": [clicks, clicks + 1, clicks]}]}
 
