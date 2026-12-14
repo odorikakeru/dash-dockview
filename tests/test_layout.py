@@ -119,6 +119,22 @@ def attempt_drag_tab_to_left_edge(page, name):
     page.mouse.up()
 
 
+def attempt_drag_tab_to_group_edge(page, name):
+    source = page.get_by_role("tab", name=name).bounding_box()
+    target = page.get_by_role("tab", name="A").locator(
+        "xpath=ancestor::*[contains(@class, 'dv-groupview')]"
+    )
+    group = target.bounding_box()
+    page.mouse.move(source["x"] + 8, source["y"] + source["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(
+        group["x"] + group["width"] - 10,
+        group["y"] + group["height"] / 2,
+        steps=10,
+    )
+    page.mouse.up()
+
+
 def drag_tab_onto_tab(page, source_name, target_name):
     source = page.get_by_role("tab", name=source_name).bounding_box()
     target = page.get_by_role("tab", name=target_name).bounding_box()
@@ -483,6 +499,10 @@ def test_programmatic_groups_and_header_controls(open_app):
     )
 
     attempt_drag_tab_to_left_edge(page, "C")
+    expect(page.locator(".dv-groupview")).to_have_count(3)
+    expect(page.get_by_role("tab", name="C")).to_be_visible()
+
+    attempt_drag_tab_to_group_edge(page, "C")
     expect(page.locator(".dv-groupview")).to_have_count(3)
     expect(page.get_by_role("tab", name="C")).to_be_visible()
 

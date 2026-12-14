@@ -640,16 +640,11 @@ export class Workspace {
   }
 
   private isGroupCreationDrop(
-    kind: "tab" | "header_space" | "content" | "edge",
+    _kind: "tab" | "header_space" | "content" | "edge",
     position: MovePosition,
     panel: IDockviewPanel | undefined,
   ): boolean {
-    return (
-      this.disableGroupCreation &&
-      Boolean(panel) &&
-      position !== "center" &&
-      (kind === "content" || kind === "edge")
-    );
+    return this.disableGroupCreation && Boolean(panel) && position !== "center";
   }
 
   applyPanelAction(action: PanelAction | null | undefined): void {
