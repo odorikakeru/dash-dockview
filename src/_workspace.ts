@@ -225,6 +225,7 @@ export type GroupAction =
 export interface WorkspaceOptions {
   locked?: boolean;
   disableDnd?: boolean;
+  disableGroupCreation?: boolean;
   defaultHeaderPosition?: HeaderPosition;
   singleTabMode?: "fullwidth" | "default";
   disableFloatingGroups?: boolean;
@@ -359,6 +360,7 @@ export class Workspace {
   >();
   private headerTargetVersion = 0;
   private headerTargetListeners = new Set<() => void>();
+  private disableGroupCreation = false;
 
   readonly subscribeHeaderTargets = (listener: () => void): (() => void) => {
     this.headerTargetListeners.add(listener);
@@ -452,6 +454,16 @@ export class Workspace {
     const activeGroupChange = api.onDidActiveGroupChange(() =>
       this.publishGroups(),
     );
+    const preventGroupCreationOverlay = api.onWillShowOverlay((event) => {
+      if (this.isGroupCreationDrop(event.kind, event.position, event.panel)) {
+        event.preventDefault();
+      }
+    });
+    const preventGroupCreationDrop = api.onWillDrop((event) => {
+      if (this.isGroupCreationDrop(event.kind, event.position, event.panel)) {
+        event.preventDefault();
+      }
+    });
     const groupAdd = api.onDidAddGroup(() => {
       queueMicrotask(() => this.publishGroups());
     });
@@ -534,6 +546,8 @@ export class Workspace {
       () => activeGroupChange.dispose(),
       () => groupAdd.dispose(),
       () => groupRemove.dispose(),
+      () => preventGroupCreationOverlay.dispose(),
+      () => preventGroupCreationDrop.dispose(),
       () => panelAdd.dispose(),
       () => panelRemove.dispose(),
       () => panelMove.dispose(),
@@ -566,7 +580,10 @@ export class Workspace {
   }
 
   updateOptions(options: WorkspaceOptions): void {
-    this.api?.updateOptions(options);
+    this.disableGroupCreation = options.disableGroupCreation ?? false;
+    const { disableGroupCreation: _disableGroupCreation, ...dockviewOptions } =
+      options;
+    this.api?.updateOptions(dockviewOptions);
   }
 
   /**
@@ -620,6 +637,19 @@ export class Workspace {
     this.publish?.({
       layout: layout as unknown as Record<string, unknown>,
     });
+  }
+
+  private isGroupCreationDrop(
+    kind: "tab" | "header_space" | "content" | "edge",
+    position: MovePosition,
+    panel: IDockviewPanel | undefined,
+  ): boolean {
+    return (
+      this.disableGroupCreation &&
+      Boolean(panel) &&
+      position !== "center" &&
+      (kind === "content" || kind === "edge")
+    );
   }
 
   applyPanelAction(action: PanelAction | null | undefined): void {

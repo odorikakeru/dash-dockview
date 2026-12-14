@@ -92,6 +92,8 @@ interface Props {
   locked?: boolean;
   /** Disable all drag-and-drop interactions. */
   disableDnd?: boolean;
+  /** Prevent drag-and-drop operations that split a panel into a new group. */
+  disableGroupCreation?: boolean;
   /** Default position of group tab headers. */
   defaultHeaderPosition?: HeaderPosition;
   /** Width behavior of the tab in single-tab groups. */
@@ -168,6 +170,7 @@ export default function Dockview({
   group_action,
   locked,
   disableDnd,
+  disableGroupCreation,
   defaultHeaderPosition,
   singleTabMode,
   disableFloatingGroups,
@@ -197,6 +200,7 @@ export default function Dockview({
     const options: WorkspaceOptions = {
       locked,
       disableDnd,
+      disableGroupCreation,
       defaultHeaderPosition,
       singleTabMode,
       disableFloatingGroups,
@@ -205,8 +209,15 @@ export default function Dockview({
       closeEmptyGroups,
       noPanelsOverlay,
     };
+    const {
+      disableGroupCreation: groupCreationDndDisabled,
+      ...dockviewOptions
+    } = options;
+    workspace.updateOptions({
+      disableGroupCreation: groupCreationDndDisabled,
+    });
     const api = createDockview(host.current, {
-      ...options,
+      ...dockviewOptions,
       createTabComponent: ({ id, name }) =>
         workspace.createTabComponent(id, name),
       createLeftHeaderActionComponent: (group) =>
@@ -233,6 +244,7 @@ export default function Dockview({
     workspace.updateOptions({
       locked,
       disableDnd,
+      disableGroupCreation,
       defaultHeaderPosition,
       singleTabMode,
       disableFloatingGroups,
@@ -245,6 +257,7 @@ export default function Dockview({
     workspace,
     locked,
     disableDnd,
+    disableGroupCreation,
     defaultHeaderPosition,
     singleTabMode,
     disableFloatingGroups,

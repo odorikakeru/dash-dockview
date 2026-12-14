@@ -106,6 +106,32 @@ def drag_tab_to_left_edge(page, name):
     page.mouse.up()
 
 
+def attempt_drag_tab_to_left_edge(page, name):
+    source = page.get_by_role("tab", name=name).bounding_box()
+    workspace = page.locator("#workspace").bounding_box()
+    page.mouse.move(source["x"] + 8, source["y"] + source["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(
+        workspace["x"] + 20,
+        workspace["y"] + workspace["height"] / 2,
+        steps=10,
+    )
+    page.mouse.up()
+
+
+def drag_tab_onto_tab(page, source_name, target_name):
+    source = page.get_by_role("tab", name=source_name).bounding_box()
+    target = page.get_by_role("tab", name=target_name).bounding_box()
+    page.mouse.move(source["x"] + 8, source["y"] + source["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(
+        target["x"] + 8,
+        target["y"] + target["height"] / 2,
+        steps=10,
+    )
+    page.mouse.up()
+
+
 def select_tab(page, name):
     # Click the left edge: the tab centre is the close button for short titles.
     page.get_by_role("tab", name=name).click(position={"x": 8, "y": 15})
@@ -455,6 +481,16 @@ def test_programmatic_groups_and_header_controls(open_app):
     expect(page.locator("#group-action-result")).to_contain_text(
         '"status": "error"'
     )
+
+    attempt_drag_tab_to_left_edge(page, "C")
+    expect(page.locator(".dv-groupview")).to_have_count(3)
+    expect(page.get_by_role("tab", name="C")).to_be_visible()
+
+    drag_tab_onto_tab(page, "C", "A")
+    below_group = page.get_by_role("button", name="Below action").locator(
+        "xpath=ancestor::*[contains(@class, 'dv-groupview')]"
+    )
+    expect(below_group.get_by_role("tab", name="C")).to_have_count(0)
 
     page.get_by_role("button", name="Test missing group").click()
     expect(page.locator("#group-action-result")).to_contain_text(

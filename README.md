@@ -306,6 +306,14 @@ programmatic API operations available. Dockview 8.11.1's serialized layout
 does not retain runtime per-group `locked` values, so applications that persist
 restricted layouts must reapply the desired `lock` actions after restoration.
 
+Dockview 8.11.1 does not have a single option that disables only drag-created
+groups. Its documented `onWillShowOverlay` and `onWillDrop` hooks do allow that
+policy to be implemented without replacing Dockview's docking engine.
+`disableGroupCreation=True` wraps those upstream hooks: tab reordering and
+center drops into existing groups remain available, while panel split and
+layout-edge drops are cancelled. Full `disableDnd=True` remains available when
+all user drag-and-drop should be disabled.
+
 ## Panel state registry
 
 `Dockview.panels` is a snapshot of every declared `DockviewPanel`, including

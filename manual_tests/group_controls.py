@@ -111,6 +111,7 @@ app.layout = html.Div(
             ],
             id="workspace",
             closeEmptyGroups=False,
+            disableGroupCreation=True,
             style={"height": "420px"},
         ),
     ]

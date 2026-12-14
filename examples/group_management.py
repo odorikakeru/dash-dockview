@@ -43,6 +43,10 @@ app.layout = html.Div(
     [
         html.H2("Group management"),
         html.Button("Add group right of A", id="add-group"),
+        html.Button(
+            "Allow drag-created groups",
+            id="toggle-drag-group-creation",
+        ),
         html.Pre(id="result"),
         html.Pre(id="group-click"),
         html.Pre(id="groups"),
@@ -67,6 +71,18 @@ def add_group(clicks):
         "position": {"referencePanel": "a", "direction": "right"},
         "requestId": f"add-{clicks}",
     }
+
+
+@callback(
+    Output("workspace", "disableGroupCreation"),
+    Output("toggle-drag-group-creation", "children"),
+    Input("toggle-drag-group-creation", "n_clicks"),
+)
+def toggle_drag_group_creation(clicks):
+    disabled = bool((clicks or 0) % 2)
+    return disabled, (
+        "Preventing drag-created groups" if disabled else "Allow drag-created groups"
+    )
 
 
 @callback(

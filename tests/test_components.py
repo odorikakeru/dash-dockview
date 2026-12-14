@@ -50,6 +50,7 @@ def test_extended_layout_props_are_serialized():
         id="workspace",
         locked=True,
         disableDnd=True,
+        disableGroupCreation=True,
         defaultHeaderPosition="left",
         singleTabMode="fullwidth",
         disableFloatingGroups=False,
@@ -65,6 +66,7 @@ def test_extended_layout_props_are_serialized():
     assert panel_props["floating"]["position"] == {"top": 10, "left": 20}
     assert panel_props["minimumWidth"] == 160
     assert workspace_props["locked"] is True
+    assert workspace_props["disableGroupCreation"] is True
     assert workspace_props["defaultHeaderPosition"] == "left"
     assert workspace_props["floatingGroupBounds"] == {
         "minimumHeightWithinViewport": 100
