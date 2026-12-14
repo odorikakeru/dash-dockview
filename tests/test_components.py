@@ -1,7 +1,9 @@
 import json
-import pytest
 from pathlib import Path
+
+import pytest
 from dash import Dash, dcc, html
+
 import dash_dockview as ddv
 
 
@@ -11,7 +13,10 @@ def test_generated_components_keep_independent_ids():
         id="graph-panel",
         title="Graph",
     )
-    workspace = ddv.Dockview([panel, ddv.DockviewPanel("Hello", id="other", title="Other")], id="workspace")
+    workspace = ddv.Dockview(
+        [panel, ddv.DockviewPanel("Hello", id="other", title="Other")],
+        id="workspace"
+    )
     layout = workspace.to_plotly_json()
     assert layout["props"]["children"][0].id == "graph-panel"
     assert panel.children[0].id == "graph"
