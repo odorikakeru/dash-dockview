@@ -50,6 +50,7 @@ def test_extended_layout_props_are_serialized():
         id="workspace",
         locked=True,
         disableDnd=True,
+        disableGroupCreation=True,
         defaultHeaderPosition="left",
         singleTabMode="fullwidth",
         disableFloatingGroups=False,
@@ -65,9 +66,38 @@ def test_extended_layout_props_are_serialized():
     assert panel_props["floating"]["position"] == {"top": 10, "left": 20}
     assert panel_props["minimumWidth"] == 160
     assert workspace_props["locked"] is True
+    assert workspace_props["disableGroupCreation"] is True
     assert workspace_props["defaultHeaderPosition"] == "left"
     assert workspace_props["floatingGroupBounds"] == {
         "minimumHeightWithinViewport": 100
+    }
+
+
+def test_group_management_and_header_props_are_serialized():
+    header = ddv.DockviewGroupHeader(
+        id="right-header",
+        groupId="group-right",
+        prefix=html.Span("Status"),
+        left=html.Button("Left"),
+        right=html.Button("Right"),
+    )
+    workspace = ddv.Dockview(
+        header,
+        id="workspace",
+        group_action={
+            "action": "add",
+            "groupId": "group-right",
+            "position": {"referencePanel": "main", "direction": "right"},
+            "requestId": "split-1",
+        },
+    )
+
+    assert header.to_plotly_json()["props"]["groupId"] == "group-right"
+    assert workspace.to_plotly_json()["props"]["group_action"] == {
+        "action": "add",
+        "groupId": "group-right",
+        "position": {"referencePanel": "main", "direction": "right"},
+        "requestId": "split-1",
     }
 
 
