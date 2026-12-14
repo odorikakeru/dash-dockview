@@ -4,6 +4,9 @@ import "dockview-react/dist/styles/dockview.css";
 import "../themes.css";
 import "../tabControls.css";
 import {
+  GroupAction,
+  GroupActionResult,
+  GroupState,
   HeaderPosition,
   PanelAction,
   PanelState,
@@ -29,10 +32,16 @@ interface Props {
   layout?: Record<string, unknown> | null;
   /** State for every declared panel, including runtime-closed panels. */
   panels?: PanelState[];
+  /** Snapshot of all runtime groups and their current panel membership. */
+  groups?: GroupState[];
   /** Programmatically open, close, move, float, dock, maximize, restore, or activate a panel. */
   panel_action?: PanelAction | null;
+  /** Programmatically add, remove, move, or lock a group. */
+  group_action?: GroupAction | null;
   /** Active runtime panel ID. */
   activePanel?: string | null;
+  /** Active runtime group ID. */
+  activeGroup?: string | null;
   /** Most recent runtime panel close. */
   panelClosed?: {
     panelId: string;
@@ -71,6 +80,8 @@ interface Props {
     requestId?: string | number;
     message?: string;
   } | null;
+  /** Result of the most recent programmatic group action. */
+  groupActionResult?: GroupActionResult | null;
   /** Most recent custom tab-control selection. */
   tabControlEvent?: {
     panelId: string;
@@ -154,6 +165,7 @@ export default function Dockview({
   className,
   layout,
   panel_action,
+  group_action,
   locked,
   disableDnd,
   defaultHeaderPosition,
@@ -197,6 +209,12 @@ export default function Dockview({
       ...options,
       createTabComponent: ({ id, name }) =>
         workspace.createTabComponent(id, name),
+      createLeftHeaderActionComponent: (group) =>
+        workspace.createHeaderActionsRenderer(group, "left"),
+      createRightHeaderActionComponent: (group) =>
+        workspace.createHeaderActionsRenderer(group, "right"),
+      createPrefixHeaderActionComponent: (group) =>
+        workspace.createHeaderActionsRenderer(group, "prefix"),
       createComponent: ({ id: panelId }) => ({
         element: workspace.element(panelId),
         init: () => {},
@@ -243,6 +261,10 @@ export default function Dockview({
   useLayoutEffect(() => {
     workspace.applyPanelAction(panel_action);
   }, [workspace, panel_action]);
+
+  useLayoutEffect(() => {
+    workspace.applyGroupAction(group_action);
+  }, [workspace, group_action]);
 
   useLayoutEffect(() => {
     const root = host.current;

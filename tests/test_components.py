@@ -71,6 +71,34 @@ def test_extended_layout_props_are_serialized():
     }
 
 
+def test_group_management_and_header_props_are_serialized():
+    header = ddv.DockviewGroupHeader(
+        id="right-header",
+        groupId="group-right",
+        prefix=html.Span("Status"),
+        left=html.Button("Left"),
+        right=html.Button("Right"),
+    )
+    workspace = ddv.Dockview(
+        header,
+        id="workspace",
+        group_action={
+            "action": "add",
+            "groupId": "group-right",
+            "position": {"referencePanel": "main", "direction": "right"},
+            "requestId": "split-1",
+        },
+    )
+
+    assert header.to_plotly_json()["props"]["groupId"] == "group-right"
+    assert workspace.to_plotly_json()["props"]["group_action"] == {
+        "action": "add",
+        "groupId": "group-right",
+        "position": {"referencePanel": "main", "direction": "right"},
+        "requestId": "split-1",
+    }
+
+
 def test_dash_serves_bundle_and_layout():
     app = Dash(__name__)
     app.layout = ddv.Dockview(

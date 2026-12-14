@@ -375,6 +375,97 @@ def test_callback_panel_controls_and_semantic_events(open_app):
     assert not errors
 
 
+def test_programmatic_groups_and_header_controls(open_app):
+    page, errors = open_app("group_controls.py")
+    expect(page.locator(".dv-groupview")).to_have_count(2)
+
+    page.get_by_role("button", name="Add right group").click()
+    expect(page.locator(".dv-groupview")).to_have_count(3)
+    expect(page.locator("#group-action-result")).to_contain_text(
+        '"groupId": "group-right"'
+    )
+    expect(page.locator("#groups")).to_contain_text('"groupId": "group-right"')
+    expect(page.get_by_role("button", name="Left action")).to_be_visible()
+    expect(page.get_by_role("button", name="Right action")).to_be_visible()
+    expect(page.locator("#right-prefix")).to_have_text("R")
+
+    page.get_by_role("button", name="Right action").click()
+    expect(page.locator("#header-event")).to_contain_text(
+        '"group": "group-right"'
+    )
+    expect(page.locator("#header-event")).to_contain_text('"region": "right"')
+
+    page.get_by_role("button", name="Add below group").click()
+    expect(page.locator(".dv-groupview")).to_have_count(4)
+    expect(page.get_by_role("button", name="Below action")).to_be_visible()
+
+    page.locator("#close-c").click()
+    expect(page.get_by_role("tab", name="C")).to_have_count(0)
+    page.get_by_role("button", name="Open C in right group").click()
+    expect(page.get_by_role("tab", name="C")).to_be_visible()
+    expect(page.locator("#groups")).to_contain_text('"panelIds": ["c"]')
+    right_group = page.get_by_role("button", name="Right action").locator(
+        "xpath=ancestor::*[contains(@class, 'dv-groupview')]"
+    )
+    expect(right_group.get_by_role("tab", name="C")).to_be_visible()
+
+    page.get_by_role("button", name="Move C to below group").click()
+    below_group = page.get_by_role("button", name="Below action").locator(
+        "xpath=ancestor::*[contains(@class, 'dv-groupview')]"
+    )
+    expect(below_group.get_by_role("tab", name="C")).to_be_visible()
+
+    page.get_by_role("button", name="Move below group").click()
+    expect(page.locator("#group-action-result")).to_contain_text(
+        '"action": "move"'
+    )
+    expect(page.locator("#group-action-result")).to_contain_text(
+        '"status": "success"'
+    )
+
+    page.get_by_role("button", name="Lock right group").click()
+    expect(page.locator("#groups")).to_contain_text('"locked": "no-drop-target"')
+
+    page.get_by_role("button", name="Save layout").click()
+    saved_layout = json.loads(page.locator("#layout").inner_text())
+
+    page.get_by_role("button", name="Remove right group").click()
+    expect(page.locator(".dv-groupview")).to_have_count(3)
+    expect(page.locator("#group-action-result")).to_contain_text(
+        '"action": "remove"'
+    )
+    expect(page.get_by_role("button", name="Right action")).to_have_count(0)
+
+    page.get_by_role("button", name="Restore layout").click()
+    expect(page.locator(".dv-groupview")).to_have_count(4)
+    expect(page.get_by_role("button", name="Right action")).to_be_visible()
+    assert json.loads(page.locator("#layout").inner_text()) == saved_layout
+    restored_right = next(
+        group
+        for group in json.loads(page.locator("#groups").inner_text())
+        if group["groupId"] == "group-right"
+    )
+    assert restored_right["locked"] is False
+
+    page.get_by_role("button", name="Remove right group").click()
+    expect(page.locator("#group-action-result")).to_contain_text(
+        '"status": "success"'
+    )
+    page.get_by_role("button", name="Remove right group").click()
+    expect(page.locator("#group-action-result")).to_contain_text(
+        '"status": "error"'
+    )
+
+    page.get_by_role("button", name="Test missing group").click()
+    expect(page.locator("#group-action-result")).to_contain_text(
+        '"status": "error"'
+    )
+    expect(page.locator("#group-action-result")).to_contain_text(
+        'group \\"missing\\" is not open'
+    )
+    assert not errors
+
+
 def test_panel_state_registry_and_pattern_callbacks(open_app):
     page, errors = open_app("panel_state.py")
 

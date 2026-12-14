@@ -32,6 +32,9 @@ Keyword arguments:
 - id (string; optional):
     Dash component ID.
 
+- activeGroup (string; optional):
+    Active runtime group ID.
+
 - activePanel (string; optional):
     Active runtime panel ID.
 
@@ -62,11 +65,20 @@ Keyword arguments:
 - floatingGroupDragHandle (a value equal to: None, 'titlebar', 'tabbar'; optional):
     Handle used to drag floating groups.
 
+- groupActionResult (boolean | number | string | dict | list; optional):
+    Result of the most recent programmatic group action.
+
+- group_action (boolean | number | string | dict | list; optional):
+    Programmatically add, remove, move, or lock a group.
+
+- groups (boolean | number | string | dict | list; optional):
+    Snapshot of all runtime groups and their current panel membership.
+
 - layout (boolean | number | string | dict | list; optional):
     Serialized Dockview layout (Dockview's native `toJSON()` output).
-    Updated  when the user changes the arrangement; setting it
-    restores that  arrangement. `children` remain authoritative for
-    which panels exist.
+    Updated when the user changes the arrangement; setting it restores
+    that arrangement. `children` remain authoritative for which panels
+    exist.
 
 - locked (boolean; optional):
     Lock panel and group movement.
@@ -237,11 +249,15 @@ Keyword arguments:
         className: typing.Optional[typing.Union[str]] = None,
         layout: typing.Optional[typing.Any] = None,
         panels: typing.Optional[typing.Any] = None,
+        groups: typing.Optional[typing.Any] = None,
         panel_action: typing.Optional[typing.Any] = None,
+        group_action: typing.Optional[typing.Any] = None,
         activePanel: typing.Optional[typing.Union[str]] = None,
+        activeGroup: typing.Optional[typing.Union[str]] = None,
         panelClosed: typing.Optional[typing.Union["PanelClosed"]] = None,
         panelEvent: typing.Optional[typing.Union["PanelEvent"]] = None,
         panelActionResult: typing.Optional[typing.Union["PanelActionResult"]] = None,
+        groupActionResult: typing.Optional[typing.Any] = None,
         tabControlEvent: typing.Optional[typing.Union["TabControlEvent"]] = None,
         locked: typing.Optional[typing.Union[bool]] = None,
         disableDnd: typing.Optional[typing.Union[bool]] = None,
@@ -262,9 +278,9 @@ Keyword arguments:
         persistence_type: typing.Optional[Literal[None, "local", "session", "memory"]] = None,
         **kwargs
     ):
-        self._prop_names = ['children', 'id', 'activePanel', 'className', 'closeEmptyGroups', 'defaultHeaderPosition', 'disableDnd', 'disableFloatingGroups', 'floatingGroupBounds', 'floatingGroupDragHandle', 'layout', 'locked', 'noPanelsOverlay', 'panelActionResult', 'panelClosed', 'panelEvent', 'panel_action', 'panels', 'persisted_props', 'persistence', 'persistence_type', 'setProps', 'singleTabMode', 'style', 'tabControlEvent', 'tabControls', 'tab_variant', 'theme', 'theme_overrides', 'theme_preset']
+        self._prop_names = ['children', 'id', 'activeGroup', 'activePanel', 'className', 'closeEmptyGroups', 'defaultHeaderPosition', 'disableDnd', 'disableFloatingGroups', 'floatingGroupBounds', 'floatingGroupDragHandle', 'groupActionResult', 'group_action', 'groups', 'layout', 'locked', 'noPanelsOverlay', 'panelActionResult', 'panelClosed', 'panelEvent', 'panel_action', 'panels', 'persisted_props', 'persistence', 'persistence_type', 'setProps', 'singleTabMode', 'style', 'tabControlEvent', 'tabControls', 'tab_variant', 'theme', 'theme_overrides', 'theme_preset']
         self._valid_wildcard_attributes =            []
-        self.available_properties = ['children', 'id', 'activePanel', 'className', 'closeEmptyGroups', 'defaultHeaderPosition', 'disableDnd', 'disableFloatingGroups', 'floatingGroupBounds', 'floatingGroupDragHandle', 'layout', 'locked', 'noPanelsOverlay', 'panelActionResult', 'panelClosed', 'panelEvent', 'panel_action', 'panels', 'persisted_props', 'persistence', 'persistence_type', 'setProps', 'singleTabMode', 'style', 'tabControlEvent', 'tabControls', 'tab_variant', 'theme', 'theme_overrides', 'theme_preset']
+        self.available_properties = ['children', 'id', 'activeGroup', 'activePanel', 'className', 'closeEmptyGroups', 'defaultHeaderPosition', 'disableDnd', 'disableFloatingGroups', 'floatingGroupBounds', 'floatingGroupDragHandle', 'groupActionResult', 'group_action', 'groups', 'layout', 'locked', 'noPanelsOverlay', 'panelActionResult', 'panelClosed', 'panelEvent', 'panel_action', 'panels', 'persisted_props', 'persistence', 'persistence_type', 'setProps', 'singleTabMode', 'style', 'tabControlEvent', 'tabControls', 'tab_variant', 'theme', 'theme_overrides', 'theme_preset']
         self.available_wildcard_properties =            []
         _explicit_args = kwargs.pop('_explicit_args')
         _locals = locals()

@@ -77,7 +77,8 @@ if __name__ == "__main__":
     app.run()
 ```
 
-`Dockview` is the workspace; each direct child should be a `DockviewPanel`.
+`Dockview` is the workspace; its direct children are `DockviewPanel`
+declarations and optional `DockviewGroupHeader` content.
 Panel IDs must be unique strings and are Dockview panel identities, not the
 IDs of their children. Children may contain nested trees, components without
 IDs, or Dash pattern-matching IDs. `title` and `id` are required for a panel.
@@ -151,6 +152,21 @@ edge or specify another edge direction. `maximize` and `restore` operate on
 the containing grid group. A floating panel must be docked before it can be
 maximized. Popout groups are intentionally not exposed.
 
+Panel placement also accepts a group as the target. This is useful for opening
+or moving a declared panel into an empty programmatic group:
+
+```python
+{
+    "action": "open",
+    "panelId": "notes",
+    "requestId": "open-notes-1",
+    "position": {
+        "referenceGroup": "sidebar",
+        "direction": "within",
+    },
+}
+```
+
 Every action publishes `panelActionResult`:
 
 ```python
@@ -182,6 +198,113 @@ Every action publishes `panelActionResult`:
 `None`). Removing a Dockview runtime tab and removing its Dash declaration are
 deliberately separate operations, so a callback may first close an overlay and
 then update `children`.
+
+## Programmatic groups
+
+Use `group_action` for group-level operations. The payload names follow the
+existing `panel_action` convention and mirror Dockview's JavaScript fields, so
+`referenceGroup` and `referencePanel` map directly to upstream options:
+
+```python
+{
+    "action": "add",
+    "groupId": "notes-group",  # optional for add
+    "requestId": "add-notes-1",
+    "position": {
+        "referencePanel": "editor",
+        "direction": "right",  # left, right, above, or below
+    },
+}
+```
+
+Supported group actions are:
+
+- `add`: create an empty group at an absolute direction or relative to a
+  panel/group.
+- `move`: move a group relative to another panel/group or to an absolute edge.
+- `remove`: remove a group and close its runtime panels.
+- `lock`: set an upstream group lock to `True`, `False`, or
+  `"no-drop-target"`.
+
+Group actions publish `groupActionResult` with `action`, `groupId`, `status`,
+`sequence`, optional `requestId`, and an optional `message`. As with panel
+actions, use a fresh dictionary and request ID for each request. Invalid
+references return `status="error"`; failed operations do not alter the
+workspace.
+
+`groups` is a read-only snapshot of Dockview's runtime groups:
+
+```python
+{
+    "groupId": "notes-group",
+    "panelIds": ["notes"],
+    "activePanelId": "notes",
+    "active": False,
+    "locked": False,
+    "location": "grid",
+    "edge": None,
+    "headerPosition": "top",
+}
+```
+
+`activeGroup` is the current runtime group ID, or `None`. Group IDs are
+Dockview IDs: an explicit `groupId` supplied to an `add` action is reused when
+possible, and generated IDs otherwise follow Dockview's normal behavior.
+Applications should read `groups`, `activeGroup`, and `panels` rather than keep
+a separate layout model. Intentionally empty groups created by `add` survive
+normal layout serialization/restoration. Groups emptied solely because a saved
+layout references an undeclared panel are still pruned so removed Dash
+declarations are not resurrected.
+
+## Custom group headers
+
+Declare Dash content for a known group with `DockviewGroupHeader`. The
+`prefix`, `left`, and `right` properties correspond to Dockview's documented
+header-action regions:
+
+```python
+ddv.DockviewGroupHeader(
+    id="notes-header",
+    groupId="notes-group",
+    prefix=html.Span("Notes"),
+    right=html.Button(
+        "Split right",
+        id={
+            "type": "split-group",
+            "group": "notes-group",
+            "direction": "right",
+        },
+    ),
+)
+```
+
+The component can be declared before its group exists. When Dockview creates
+or recreates that group, the Dash children are portalled into the exact header
+hosts and cleaned up when the group is removed. For generated group IDs, read
+`groups` and return `DockviewGroupHeader` declarations with pattern-matching
+child IDs. A callback then receives the originating group directly in
+`ctx.triggered_id`; it does not need to infer identity from the globally active
+group.
+
+Dockview remains responsible for group lifecycle and layout. The wrapper does
+not provide built-in split buttons or prescribe control behavior. The
+application decides which Dash components to place in each header and which
+`group_action` or `panel_action` those callbacks issue.
+
+See `manual_tests/group_controls.py` for the complete interaction example.
+
+## Upstream API and licensing
+
+These operations and header regions use the documented free `dockview-react`
+8.11.1 APIs: `addGroup`, `removeGroup`, group `moveTo`, group `locked`, panel
+placement with `referenceGroup`, and the left/right/prefix header renderer
+factories. Both `dockview` and `dockview-react` 8.11.1 are MIT-licensed.
+Dockview Enterprise is a separate package; this project does not depend on,
+inspect, copy, or approximate Enterprise modules. Global `locked` and
+`disableDnd`, plus per-group locking, only restrict user interaction and leave
+programmatic API operations available. Dockview 8.11.1's serialized layout
+does not retain runtime per-group `locked` values, so applications that persist
+restricted layouts must reapply the desired `lock` actions after restoration.
 
 ## Panel state registry
 
