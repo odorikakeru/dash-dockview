@@ -106,6 +106,66 @@ def drag_tab_to_left_edge(page, name):
     page.mouse.up()
 
 
+def attempt_drag_tab_to_left_edge(page, name):
+    source = page.get_by_role("tab", name=name).bounding_box()
+    workspace = page.locator("#workspace").bounding_box()
+    page.mouse.move(source["x"] + 8, source["y"] + source["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(
+        workspace["x"] + 20,
+        workspace["y"] + workspace["height"] / 2,
+        steps=10,
+    )
+    page.mouse.up()
+
+
+def attempt_drag_tab_to_group_edge(page, name):
+    source = page.get_by_role("tab", name=name).bounding_box()
+    target = page.get_by_role("tab", name="A").locator(
+        "xpath=ancestor::*[contains(@class, 'dv-groupview')]"
+    )
+    group = target.bounding_box()
+    page.mouse.move(source["x"] + 8, source["y"] + source["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(
+        group["x"] + group["width"] - 10,
+        group["y"] + group["height"] / 2,
+        steps=10,
+    )
+    page.mouse.up()
+
+
+def drag_tab_onto_tab(page, source_name, target_name):
+    source = page.get_by_role("tab", name=source_name).bounding_box()
+    target = page.get_by_role("tab", name=target_name).bounding_box()
+    page.mouse.move(source["x"] + 8, source["y"] + source["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(
+        target["x"] + 8,
+        target["y"] + target["height"] / 2,
+        steps=10,
+    )
+    page.mouse.up()
+
+
+def drag_tab_onto_coordinates(page, source_name, x, y):
+    source = page.get_by_role("tab", name=source_name).bounding_box()
+    page.mouse.move(source["x"] + 8, source["y"] + source["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(x, y, steps=10)
+    page.mouse.up()
+
+
+def merge_panel_into_group(page, source_name, target_name):
+    target = page.get_by_role("tab", name=target_name).bounding_box()
+    drag_tab_onto_coordinates(
+        page,
+        source_name,
+        target["x"] + 8,
+        target["y"] + target["height"] / 2,
+    )
+
+
 def select_tab(page, name):
     # Click the left edge: the tab centre is the close button for short titles.
     page.get_by_role("tab", name=name).click(position={"x": 8, "y": 15})
@@ -372,6 +432,124 @@ def test_callback_panel_controls_and_semantic_events(open_app):
     b_tab.get_by_role("button", name="Actions for B").click()
     page.keyboard.press("Tab")
     expect(page.get_by_role("menu")).to_have_count(0)
+    assert not errors
+
+
+def test_programmatic_groups_and_header_controls(open_app):
+    page, errors = open_app("group_controls.py")
+    expect(page.locator(".dv-groupview")).to_have_count(2)
+
+    page.get_by_role("button", name="Add right group").click()
+    expect(page.locator(".dv-groupview")).to_have_count(3)
+    expect(page.locator("#group-action-result")).to_contain_text(
+        '"groupId": "group-right"'
+    )
+    expect(page.locator("#groups")).to_contain_text('"groupId": "group-right"')
+    expect(page.get_by_role("button", name="Left action")).to_be_visible()
+    expect(page.get_by_role("button", name="Right action")).to_be_visible()
+    expect(page.locator("#right-prefix")).to_have_text("R")
+
+    page.get_by_role("button", name="Right action").click()
+    expect(page.locator("#header-event")).to_contain_text(
+        '"group": "group-right"'
+    )
+    expect(page.locator("#header-event")).to_contain_text('"region": "right"')
+
+    page.get_by_role("button", name="Add below group").click()
+    expect(page.locator(".dv-groupview")).to_have_count(4)
+    expect(page.get_by_role("button", name="Below action")).to_be_visible()
+
+    page.locator("#close-c").click()
+    expect(page.get_by_role("tab", name="C")).to_have_count(0)
+    page.get_by_role("button", name="Open C in right group").click()
+    expect(page.get_by_role("tab", name="C")).to_be_visible()
+    expect(page.locator("#groups")).to_contain_text('"panelIds": ["c"]')
+    right_group = page.get_by_role("button", name="Right action").locator(
+        "xpath=ancestor::*[contains(@class, 'dv-groupview')]"
+    )
+    expect(right_group.get_by_role("tab", name="C")).to_be_visible()
+
+    page.get_by_role("button", name="Move C to below group").click()
+    below_group = page.get_by_role("button", name="Below action").locator(
+        "xpath=ancestor::*[contains(@class, 'dv-groupview')]"
+    )
+    expect(below_group.get_by_role("tab", name="C")).to_be_visible()
+
+    page.get_by_role("button", name="Move below group").click()
+    expect(page.locator("#group-action-result")).to_contain_text(
+        '"action": "move"'
+    )
+    expect(page.locator("#group-action-result")).to_contain_text(
+        '"status": "success"'
+    )
+
+    page.get_by_role("button", name="Lock right group").click()
+    expect(page.locator("#groups")).to_contain_text('"locked": "no-drop-target"')
+
+    page.get_by_role("button", name="Save layout").click()
+    saved_layout = json.loads(page.locator("#layout").inner_text())
+
+    page.get_by_role("button", name="Remove right group").click()
+    expect(page.locator(".dv-groupview")).to_have_count(3)
+    expect(page.locator("#group-action-result")).to_contain_text(
+        '"action": "remove"'
+    )
+    expect(page.get_by_role("button", name="Right action")).to_have_count(0)
+
+    page.get_by_role("button", name="Restore layout").click()
+    expect(page.locator(".dv-groupview")).to_have_count(4)
+    expect(page.get_by_role("button", name="Right action")).to_be_visible()
+    assert json.loads(page.locator("#layout").inner_text()) == saved_layout
+    restored_right = next(
+        group
+        for group in json.loads(page.locator("#groups").inner_text())
+        if group["groupId"] == "group-right"
+    )
+    assert restored_right["locked"] is False
+
+    page.get_by_role("button", name="Remove right group").click()
+    expect(page.locator("#group-action-result")).to_contain_text(
+        '"status": "success"'
+    )
+    page.get_by_role("button", name="Remove right group").click()
+    expect(page.locator("#group-action-result")).to_contain_text(
+        '"status": "error"'
+    )
+
+    attempt_drag_tab_to_left_edge(page, "C")
+    expect(page.locator(".dv-groupview")).to_have_count(3)
+    expect(page.get_by_role("tab", name="C")).to_be_visible()
+
+    attempt_drag_tab_to_group_edge(page, "C")
+    expect(page.locator(".dv-groupview")).to_have_count(3)
+    expect(page.get_by_role("tab", name="C")).to_be_visible()
+
+    drag_tab_onto_tab(page, "C", "A")
+    below_group = page.get_by_role("button", name="Below action").locator(
+        "xpath=ancestor::*[contains(@class, 'dv-groupview')]"
+    )
+    expect(below_group.get_by_role("tab", name="C")).to_have_count(0)
+
+    merge_panel_into_group(page, "A", "B")
+    empty_group = page.locator(".dv-groupview").filter(
+        has_not=page.get_by_role("tab")
+    ).first
+    empty_box = empty_group.bounding_box()
+    drag_tab_onto_coordinates(
+        page,
+        "A",
+        empty_box["x"] + empty_box["width"] / 2,
+        empty_box["y"] + empty_box["height"] - 10,
+    )
+    expect(page.locator(".dv-groupview")).to_have_count(3)
+
+    page.get_by_role("button", name="Test missing group").click()
+    expect(page.locator("#group-action-result")).to_contain_text(
+        '"status": "error"'
+    )
+    expect(page.locator("#group-action-result")).to_contain_text(
+        'group \\"missing\\" is not open'
+    )
     assert not errors
 
 

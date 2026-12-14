@@ -1,7 +1,11 @@
 import { createContext } from "react";
 import type {
+  AddGroupOptions,
+  DockviewGroupPanel,
   DockviewApi,
   IDockviewPanel,
+  IGroupHeaderProps,
+  IHeaderActionsRenderer,
   SerializedDockview,
 } from "dockview-react";
 import {
@@ -22,9 +26,32 @@ export type PanelPosition =
       index?: number;
     }
   | {
+      referenceGroup: string;
+      direction?: PanelDirection;
+      index?: number;
+    }
+  | {
       referencePanel?: never;
+      referenceGroup?: never;
       direction: Exclude<PanelDirection, "within">;
       index?: never;
+    };
+
+export type GroupPosition =
+  | {
+      referencePanel: string;
+      referenceGroup?: never;
+      direction?: Exclude<PanelDirection, "within">;
+    }
+  | {
+      referenceGroup: string;
+      referencePanel?: never;
+      direction?: Exclude<PanelDirection, "within">;
+    }
+  | {
+      referencePanel?: never;
+      referenceGroup?: never;
+      direction: Exclude<PanelDirection, "within">;
     };
 
 export interface FloatingPanelOptions {
@@ -106,16 +133,39 @@ export interface PanelState {
   edge: "left" | "right" | "top" | "bottom" | null;
 }
 
+export interface GroupState {
+  groupId: string;
+  panelIds: string[];
+  activePanelId: string | null;
+  active: boolean;
+  locked: boolean | "no-drop-target";
+  location: "grid" | "floating" | "edge" | "popout";
+  edge: "left" | "right" | "top" | "bottom" | null;
+  headerPosition: HeaderPosition;
+}
+
+export interface GroupActionResult {
+  action: GroupAction["action"];
+  groupId: string | null;
+  status: "success" | "ignored" | "error";
+  sequence: number;
+  requestId?: string | number;
+  message?: string;
+}
+
 export interface WorkspaceUpdate {
   layout?: Record<string, unknown>;
   panels?: PanelState[];
+  groups?: GroupState[];
   activePanel?: string | null;
+  activeGroup?: string | null;
   panelClosed?: {
     panelId: string;
     sequence: number;
   };
   panelEvent?: PanelEvent;
   panelActionResult?: PanelActionResult;
+  groupActionResult?: GroupActionResult;
   tabControlEvent?: TabControlEvent;
 }
 
@@ -143,9 +193,39 @@ export type PanelAction =
       action: "close" | "activate" | "maximize" | "restore";
     });
 
+interface GroupActionBase {
+  groupId?: string;
+  requestId?: string | number;
+}
+
+export type GroupAction =
+  | (GroupActionBase & {
+      action: "add";
+      position?: GroupPosition;
+      locked?: boolean | "no-drop-target";
+      hideHeader?: boolean;
+      headerPosition?: HeaderPosition;
+      skipSetActive?: boolean;
+      initialWidth?: number;
+      initialHeight?: number;
+    })
+  | (GroupActionBase & {
+      action: "move";
+      position: GroupPosition;
+      skipSetActive?: boolean;
+    })
+  | (GroupActionBase & {
+      action: "lock";
+      locked: boolean | "no-drop-target";
+    })
+  | (GroupActionBase & {
+      action: "remove";
+    });
+
 export interface WorkspaceOptions {
   locked?: boolean;
   disableDnd?: boolean;
+  disableGroupCreation?: boolean;
   defaultHeaderPosition?: HeaderPosition;
   singleTabMode?: "fullwidth" | "default";
   disableFloatingGroups?: boolean;
@@ -179,6 +259,26 @@ function isSerializedDockview(value: unknown): value is SerializedDockview {
   );
 }
 
+function serializedEmptyGroupIds(value: unknown, result = new Set<string>()) {
+  if (Array.isArray(value)) {
+    for (const item of value) serializedEmptyGroupIds(item, result);
+    return result;
+  }
+  if (typeof value !== "object" || value === null) return result;
+  const record = value as Record<string, unknown>;
+  if (
+    typeof record.id === "string" &&
+    Array.isArray(record.views) &&
+    record.views.length === 0
+  ) {
+    result.add(record.id);
+  }
+  for (const child of Object.values(record)) {
+    serializedEmptyGroupIds(child, result);
+  }
+  return result;
+}
+
 function movePosition(direction?: PanelDirection): MovePosition {
   if (direction === "above") return "top";
   if (direction === "below") return "bottom";
@@ -195,8 +295,37 @@ function absoluteDirection(
   return "right";
 }
 
+export type HeaderActionRegion = "left" | "right" | "prefix";
+
 function isFloating(panel: IDockviewPanel): boolean {
   return panel.api.location.type === "floating";
+}
+
+class GroupHeaderActionsRenderer implements IHeaderActionsRenderer {
+  readonly element = document.createElement("div");
+
+  constructor(
+    private readonly groupId: string,
+    private readonly region: HeaderActionRegion,
+    private readonly mount: (
+      groupId: string,
+      region: HeaderActionRegion,
+      element: HTMLElement,
+    ) => void,
+    private readonly unmount: (
+      groupId: string,
+      region: HeaderActionRegion,
+      element: HTMLElement,
+    ) => void,
+  ) {}
+
+  init(_parameters: IGroupHeaderProps): void {
+    this.mount(this.groupId, this.region, this.element);
+  }
+
+  dispose(): void {
+    this.unmount(this.groupId, this.region, this.element);
+  }
 }
 
 export class Workspace {
@@ -211,6 +340,7 @@ export class Workspace {
   private closedSequence = 0;
   private eventSequence = 0;
   private actionSequence = 0;
+  private groupActionSequence = 0;
   private mutationOrigin: PanelEventOrigin | undefined;
   private commandRequestByPanel = new Map<string, string | number>();
   private commandActionByPanel = new Map<string, PanelAction["action"]>();
@@ -223,9 +353,45 @@ export class Workspace {
   private tabControls: TabControls | undefined;
   private userActionDepth = 0;
   private tabControlSequence = 0;
+  private groupsSerialized: string | undefined;
+  private headerTargets = new Map<
+    string,
+    Map<HeaderActionRegion, HTMLElement>
+  >();
+  private headerTargetVersion = 0;
+  private headerTargetListeners = new Set<() => void>();
+  private disableGroupCreation = false;
+
+  readonly subscribeHeaderTargets = (listener: () => void): (() => void) => {
+    this.headerTargetListeners.add(listener);
+    return () => this.headerTargetListeners.delete(listener);
+  };
+
+  readonly getHeaderTargetVersion = (): number => this.headerTargetVersion;
 
   setTabControls(tabControls: TabControls | undefined): void {
     this.tabControls = tabControls;
+  }
+
+  createHeaderActionsRenderer(
+    group: DockviewGroupPanel,
+    region: HeaderActionRegion,
+  ): IHeaderActionsRenderer {
+    return new GroupHeaderActionsRenderer(
+      group.id,
+      region,
+      (groupId, actionRegion, element) =>
+        this.setHeaderTarget(groupId, actionRegion, element),
+      (groupId, actionRegion, element) =>
+        this.removeHeaderTarget(groupId, actionRegion, element),
+    );
+  }
+
+  headerTarget(
+    groupId: string,
+    region: HeaderActionRegion,
+  ): HTMLElement | undefined {
+    return this.headerTargets.get(groupId)?.get(region);
   }
 
   createTabComponent(
@@ -253,6 +419,7 @@ export class Workspace {
     this.pointerDown = false;
     this.statesSerialized = undefined;
     this.panelStatesSerialized.clear();
+    this.groupsSerialized = undefined;
 
     const win = host.ownerDocument.defaultView ?? window;
     const press = () => {
@@ -284,6 +451,25 @@ export class Workspace {
         this.publishStates();
       },
     );
+    const activeGroupChange = api.onDidActiveGroupChange(() =>
+      this.publishGroups(),
+    );
+    const preventGroupCreationOverlay = api.onWillShowOverlay((event) => {
+      if (this.isGroupCreationDrop(event.kind, event.position)) {
+        event.preventDefault();
+      }
+    });
+    const preventGroupCreationDrop = api.onWillDrop((event) => {
+      if (this.isGroupCreationDrop(event.kind, event.position)) {
+        event.preventDefault();
+      }
+    });
+    const groupAdd = api.onDidAddGroup(() => {
+      queueMicrotask(() => this.publishGroups());
+    });
+    const groupRemove = api.onDidRemoveGroup(() => {
+      queueMicrotask(() => this.publishGroups());
+    });
     const panelAdd = api.onDidAddPanel(() => {
       queueMicrotask(() => this.publishStates());
     });
@@ -357,6 +543,11 @@ export class Workspace {
       () => win.removeEventListener("pointercancel", release, true),
       () => layoutChange.dispose(),
       () => activePanelChange.dispose(),
+      () => activeGroupChange.dispose(),
+      () => groupAdd.dispose(),
+      () => groupRemove.dispose(),
+      () => preventGroupCreationOverlay.dispose(),
+      () => preventGroupCreationDrop.dispose(),
       () => panelAdd.dispose(),
       () => panelRemove.dispose(),
       () => panelMove.dispose(),
@@ -370,6 +561,7 @@ export class Workspace {
       this.panelLocations.set(panel.id, panel.api.location.type);
     }
     this.publishStates();
+    this.publishGroups();
   }
 
   detach(): void {
@@ -382,10 +574,16 @@ export class Workspace {
     this.commandActionByPanel.clear();
     this.panelLocations.clear();
     this.panelStatesSerialized.clear();
+    this.headerTargets.clear();
+    this.headerTargetListeners.clear();
+    this.groupsSerialized = undefined;
   }
 
   updateOptions(options: WorkspaceOptions): void {
-    this.api?.updateOptions(options);
+    this.disableGroupCreation = options.disableGroupCreation ?? false;
+    const { disableGroupCreation: _disableGroupCreation, ...dockviewOptions } =
+      options;
+    this.api?.updateOptions(dockviewOptions);
   }
 
   /**
@@ -409,6 +607,7 @@ export class Workspace {
       const declared = this.panels.get(id);
       if (declared) panels[id] = { ...state, title: declared.title };
     }
+    const intendedEmptyGroups = serializedEmptyGroupIds(value);
     try {
       api.fromJSON({ ...value, panels }, { reuseExistingPanels: true });
     } catch (error) {
@@ -416,7 +615,9 @@ export class Workspace {
     }
     for (const panel of this.panels.values()) this.add(panel);
     for (const group of api.groups.slice()) {
-      if (group.panels.length === 0) api.removeGroup(group);
+      if (group.panels.length === 0 && !intendedEmptyGroups.has(group.id)) {
+        api.removeGroup(group);
+      }
     }
     for (const panel of api.panels) {
       this.panelLocations.set(panel.id, panel.api.location.type);
@@ -436,6 +637,15 @@ export class Workspace {
     this.publish?.({
       layout: layout as unknown as Record<string, unknown>,
     });
+  }
+
+  private isGroupCreationDrop(
+    kind: "tab" | "header_space" | "content" | "edge",
+    position: MovePosition,
+  ): boolean {
+    return (
+      this.disableGroupCreation && kind !== "tab" && position !== "center"
+    );
   }
 
   applyPanelAction(action: PanelAction | null | undefined): void {
@@ -631,6 +841,79 @@ export class Workspace {
     }
   }
 
+  applyGroupAction(action: GroupAction | null | undefined): void {
+    if (!action || !this.api) return;
+    const requestedGroupId = action.groupId;
+    try {
+      switch (action.action) {
+        case "add": {
+          const options: Record<string, unknown> = {
+            id: action.groupId,
+            locked: action.locked,
+            hideHeader: action.hideHeader,
+            headerPosition: action.headerPosition,
+            skipSetActive: action.skipSetActive,
+            initialWidth: action.initialWidth,
+            initialHeight: action.initialHeight,
+          };
+          if (action.position) {
+            this.validateGroupPosition(action.position);
+            Object.assign(options, action.position);
+          }
+          const group = this.api.addGroup(
+            options as unknown as AddGroupOptions,
+          );
+          this.publishGroupActionResult(action, group.id, "success");
+          this.publishGroups();
+          break;
+        }
+        case "move": {
+          const group = this.requireGroup(requestedGroupId);
+          this.validateGroupPosition(action.position);
+          this.moveGroup(group, action.position, action.skipSetActive);
+          this.publishGroupActionResult(action, group.id, "success");
+          this.publishGroups();
+          break;
+        }
+        case "lock": {
+          const group = this.requireGroup(requestedGroupId);
+          group.locked = action.locked;
+          this.publishGroupActionResult(action, group.id, "success");
+          this.publishGroups();
+          break;
+        }
+        case "remove": {
+          const group = this.requireGroup(requestedGroupId);
+          this.api.removeGroup(group);
+          this.publishGroupActionResult(action, group.id, "success");
+          this.publishGroups();
+          break;
+        }
+        default: {
+          this.publishGroupActionResult(
+            action,
+            requestedGroupId ?? null,
+            "error",
+            "unsupported action",
+          );
+        }
+      }
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "unknown Dockview error";
+      console.warn(
+        `dash-dockview: failed group action "${action.action}"`,
+        error,
+      );
+      this.publishGroupActionResult(
+        action,
+        requestedGroupId ?? null,
+        "error",
+        message,
+      );
+    }
+  }
+
   register(panel: PanelEntry): () => void {
     if (this.panels.has(panel.id)) {
       throw new Error(`Duplicate Dockview panel id: ${panel.id}`);
@@ -712,16 +995,25 @@ export class Workspace {
       );
     }
     if (position) {
-      if (
-        position.referencePanel &&
-        !this.api.getPanel(position.referencePanel)
-      ) {
+      const referenceMissing =
+        ("referencePanel" in position &&
+          position.referencePanel &&
+          !this.api.getPanel(position.referencePanel)) ||
+        ("referenceGroup" in position &&
+          position.referenceGroup &&
+          !this.api.getGroup(position.referenceGroup));
+      if (referenceMissing) {
         if (deferMissingReference) {
           queueMicrotask(() => this.addDeferred(panel));
           return undefined;
         }
+        if ("referencePanel" in position && position.referencePanel) {
+          throw new Error(
+            `reference panel "${position.referencePanel}" is not open`,
+          );
+        }
         throw new Error(
-          `reference panel "${position.referencePanel}" is not open`,
+          `reference group "${"referenceGroup" in position ? position.referenceGroup : ""}" is not open`,
         );
       }
       return this.rememberPanel(
@@ -769,6 +1061,7 @@ export class Workspace {
       this.panels.get(state.panelId)?.publishState?.(state);
     }
     const serialized = JSON.stringify(states);
+    this.publishGroups();
     if (serialized === this.statesSerialized) return;
     this.statesSerialized = serialized;
     this.publish?.({ panels: states });
@@ -822,13 +1115,30 @@ export class Workspace {
 
   private addDeferred(panel: PanelEntry): void {
     if (!this.panels.has(panel.id) || this.api?.getPanel(panel.id)) return;
-    if (
-      panel.initialPosition?.referencePanel &&
-      !this.api?.getPanel(panel.initialPosition.referencePanel)
-    ) {
+    const position = panel.initialPosition;
+    const missingPanel =
+      position &&
+      "referencePanel" in position &&
+      position.referencePanel &&
+      !this.api?.getPanel(position.referencePanel);
+    const missingGroup =
+      position &&
+      "referenceGroup" in position &&
+      position.referenceGroup &&
+      !this.api?.getGroup(position.referenceGroup);
+    if (missingPanel || missingGroup) {
+      const kind = missingPanel ? "panel" : "group";
+      const reference =
+        kind === "panel"
+          ? position && "referencePanel" in position
+            ? position.referencePanel
+            : ""
+          : position && "referenceGroup" in position
+            ? position.referenceGroup
+            : "";
       console.warn(
-        `dash-dockview: panel "${panel.id}" references unopened panel ` +
-          `"${panel.initialPosition.referencePanel}"; using the default position`,
+        `dash-dockview: panel "${panel.id}" references unopened ${kind} ` +
+          `"${reference}"; using the default position`,
       );
       const { initialPosition: _position, ...fallback } = panel;
       this.add(fallback);
@@ -842,17 +1152,30 @@ export class Workspace {
     position: PanelPosition | undefined,
   ): void {
     if (!this.api) return;
-    const target = position?.referencePanel
-      ? this.api.getPanel(position.referencePanel)
+    const referencePanel =
+      position && "referencePanel" in position
+        ? position.referencePanel
+        : undefined;
+    const referenceGroup =
+      position && "referenceGroup" in position
+        ? position.referenceGroup
+        : undefined;
+    const targetPanel = referencePanel
+      ? this.api.getPanel(referencePanel)
       : undefined;
-    if (position?.referencePanel && !target) {
-      throw new Error(
-        `reference panel "${position.referencePanel}" is not open`,
-      );
+    const targetGroup = referenceGroup
+      ? this.api.getGroup(referenceGroup)
+      : undefined;
+    if (referencePanel && !targetPanel) {
+      throw new Error(`reference panel "${referencePanel}" is not open`);
     }
+    if (referenceGroup && !targetGroup) {
+      throw new Error(`reference group "${referenceGroup}" is not open`);
+    }
+    const target = targetPanel?.group ?? targetGroup;
     if (target) {
       panel.api.moveTo({
-        group: target.group,
+        group: target as DockviewGroupPanel,
         position: movePosition(position?.direction),
         index: position?.index,
       });
@@ -867,15 +1190,111 @@ export class Workspace {
         "moving without a reference panel requires an edge direction",
       );
     }
-    const group = this.api.addGroup({
+    const temporaryGroup = this.api.addGroup({
       direction: absoluteDirection(position.direction),
     });
     try {
-      panel.api.moveTo({ group, position: "center" });
+      panel.api.moveTo({ group: temporaryGroup, position: "center" });
     } catch (error) {
-      this.api.removeGroup(group);
+      this.api.removeGroup(temporaryGroup);
       throw error;
     }
+  }
+
+  private publishGroups(): void {
+    if (!this.api) return;
+    const groups = this.api.groups.map((group): GroupState => {
+      const location = group.api.location;
+      return {
+        groupId: group.id,
+        panelIds: group.panels.map((panel) => panel.id),
+        activePanelId: group.activePanel?.id ?? null,
+        active: this.api?.activeGroup?.id === group.id,
+        locked: group.locked,
+        location: location.type,
+        edge: location.type === "edge" ? location.position : null,
+        headerPosition: group.api.getHeaderPosition(),
+      };
+    });
+    const serialized = JSON.stringify(groups);
+    if (serialized === this.groupsSerialized) return;
+    this.groupsSerialized = serialized;
+    this.publish?.({ groups });
+    this.publish?.({ activeGroup: this.api.activeGroup?.id ?? null });
+  }
+
+  private requireGroup(groupId: string | undefined): DockviewGroupPanel {
+    if (!groupId) throw new Error("groupId is required");
+    const group = this.api?.getGroup(groupId);
+    if (!group) throw new Error(`group "${groupId}" is not open`);
+    return group as DockviewGroupPanel;
+  }
+
+  private validateGroupPosition(position: GroupPosition): void {
+    if (
+      position.referencePanel &&
+      !this.api?.getPanel(position.referencePanel)
+    ) {
+      throw new Error(
+        `reference panel "${position.referencePanel}" is not open`,
+      );
+    }
+    if (
+      position.referenceGroup &&
+      !this.api?.getGroup(position.referenceGroup)
+    ) {
+      throw new Error(
+        `reference group "${position.referenceGroup}" is not open`,
+      );
+    }
+  }
+
+  private moveGroup(
+    group: DockviewGroupPanel,
+    position: GroupPosition,
+    skipSetActive?: boolean,
+  ): void {
+    const reference = position.referencePanel
+      ? this.api?.getPanel(position.referencePanel)?.group
+      : position.referenceGroup
+        ? this.api?.getGroup(position.referenceGroup)
+        : undefined;
+    group.api.moveTo({
+      group: reference as DockviewGroupPanel | undefined,
+      position: movePosition(position.direction),
+      skipSetActive,
+    });
+  }
+
+  private setHeaderTarget(
+    groupId: string,
+    region: HeaderActionRegion,
+    element: HTMLElement,
+  ): void {
+    let targets = this.headerTargets.get(groupId);
+    if (!targets) {
+      targets = new Map();
+      this.headerTargets.set(groupId, targets);
+    }
+    targets.set(region, element);
+    this.publishHeaderTargets();
+  }
+
+  private removeHeaderTarget(
+    groupId: string,
+    region: HeaderActionRegion,
+    element: HTMLElement,
+  ): void {
+    const targets = this.headerTargets.get(groupId);
+    if (targets?.get(region) !== element) return;
+    targets.delete(region);
+    if (targets.size === 0) this.headerTargets.delete(groupId);
+    this.publishHeaderTargets();
+  }
+
+  private publishHeaderTargets(): void {
+    this.headerTargetVersion += 1;
+    for (const listener of this.headerTargetListeners) listener();
   }
 
   private publishPanelEvent(
@@ -906,6 +1325,24 @@ export class Workspace {
         panelId: action.panelId,
         status,
         sequence: ++this.actionSequence,
+        requestId: action.requestId,
+        message,
+      },
+    });
+  }
+
+  private publishGroupActionResult(
+    action: GroupAction,
+    groupId: string | null,
+    status: GroupActionResult["status"],
+    message?: string,
+  ): void {
+    this.publish?.({
+      groupActionResult: {
+        action: action.action,
+        groupId,
+        status,
+        sequence: ++this.groupActionSequence,
         requestId: action.requestId,
         message,
       },
