@@ -148,6 +148,24 @@ def drag_tab_onto_tab(page, source_name, target_name):
     page.mouse.up()
 
 
+def drag_tab_onto_coordinates(page, source_name, x, y):
+    source = page.get_by_role("tab", name=source_name).bounding_box()
+    page.mouse.move(source["x"] + 8, source["y"] + source["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(x, y, steps=10)
+    page.mouse.up()
+
+
+def merge_panel_into_group(page, source_name, target_name):
+    target = page.get_by_role("tab", name=target_name).bounding_box()
+    drag_tab_onto_coordinates(
+        page,
+        source_name,
+        target["x"] + 8,
+        target["y"] + target["height"] / 2,
+    )
+
+
 def select_tab(page, name):
     # Click the left edge: the tab centre is the close button for short titles.
     page.get_by_role("tab", name=name).click(position={"x": 8, "y": 15})
@@ -511,6 +529,19 @@ def test_programmatic_groups_and_header_controls(open_app):
         "xpath=ancestor::*[contains(@class, 'dv-groupview')]"
     )
     expect(below_group.get_by_role("tab", name="C")).to_have_count(0)
+
+    merge_panel_into_group(page, "A", "B")
+    empty_group = page.locator(".dv-groupview").filter(
+        has_not=page.get_by_role("tab")
+    ).first
+    empty_box = empty_group.bounding_box()
+    drag_tab_onto_coordinates(
+        page,
+        "A",
+        empty_box["x"] + empty_box["width"] / 2,
+        empty_box["y"] + empty_box["height"] - 10,
+    )
+    expect(page.locator(".dv-groupview")).to_have_count(3)
 
     page.get_by_role("button", name="Test missing group").click()
     expect(page.locator("#group-action-result")).to_contain_text(

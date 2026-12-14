@@ -455,12 +455,12 @@ export class Workspace {
       this.publishGroups(),
     );
     const preventGroupCreationOverlay = api.onWillShowOverlay((event) => {
-      if (this.isGroupCreationDrop(event.kind, event.position, event.panel)) {
+      if (this.isGroupCreationDrop(event.kind, event.position)) {
         event.preventDefault();
       }
     });
     const preventGroupCreationDrop = api.onWillDrop((event) => {
-      if (this.isGroupCreationDrop(event.kind, event.position, event.panel)) {
+      if (this.isGroupCreationDrop(event.kind, event.position)) {
         event.preventDefault();
       }
     });
@@ -640,11 +640,12 @@ export class Workspace {
   }
 
   private isGroupCreationDrop(
-    _kind: "tab" | "header_space" | "content" | "edge",
+    kind: "tab" | "header_space" | "content" | "edge",
     position: MovePosition,
-    panel: IDockviewPanel | undefined,
   ): boolean {
-    return this.disableGroupCreation && Boolean(panel) && position !== "center";
+    return (
+      this.disableGroupCreation && kind !== "tab" && position !== "center"
+    );
   }
 
   applyPanelAction(action: PanelAction | null | undefined): void {
